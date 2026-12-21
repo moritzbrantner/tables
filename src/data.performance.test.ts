@@ -117,3 +117,39 @@ describe("query work ratchets", () => {
     expect(() => applyTableFilter(rows, columns, { query: "account" }, "not_a_tag")).toThrow();
   });
 });
+
+describe("source positions in filtered models", () => {
+  it("only calls the predicate for unmatched candidates without mapping the whole snapshot", () => {
+    const rows = Array.from({ length: 10_000 }, (_, id) => ({ id }));
+    const map = vi.spyOn(rows, "map");
+    const predicate = vi.fn((_row: { id: number }, index: number) => index === 7);
+    setTableQueryKernel({
+      queryTable: () => ({ filteredRowCount: 2, sourceIndices: [1, 4] }),
+    });
+    const filtered = applyTableFilter(rows, [{ id: "id", accessor: "id" }], {
+      query: "match", predicate,
+    });
+    expect(filtered).toEqual([rows[1], rows[4], rows[7]]);
+    expect(map).not.toHaveBeenCalled();
+    expect(predicate).toHaveBeenCalledTimes(rows.length - 2);
+  });
+
+  it.each(["accessor", "sortAccessor"] as const)("preserves source positions for %s on duplicate rows", (key) => {
+    const shared = { label: "keep" };
+    const middle = { label: "keep" };
+    const rows = [{ label: "hide" }, shared, middle, shared];
+    const rank = vi.fn((_row: typeof shared, index: number) => [0, 3, 1, 2][index]);
+    const columns: TableDataColumn<typeof shared>[] = [
+      { id: "label", accessor: "label" },
+      { id: "rank", accessor: "label", [key]: rank },
+    ];
+    const model = createTableModel({
+      columns, rows, filter: { query: "keep", queryColumnIds: ["label"] },
+      sort: [{ columnId: "rank", direction: "asc" }],
+    });
+    expect(rank.mock.calls.map(([, index]) => index).sort()).toEqual([1, 2, 3]);
+    expect(model.rows[0]).toBe(middle);
+    expect(model.rows[1]).toBe(shared);
+    expect(model.rows[2]).toBe(shared);
+  });
+});

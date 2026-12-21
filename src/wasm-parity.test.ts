@@ -173,6 +173,38 @@ describe.runIf(enabled)("tables Wasm parity", () => {
     }
   });
 
+  test("filtered callback sorts use source positions across kernels, pages and sessions", () => {
+    const rows = ["hide", "a", "b", "c"].map((id) => ({ id }));
+    const columns: TableDataColumn<(typeof rows)[number]>[] = [
+      { id: "id", accessor: "id", type: "string" },
+      { id: "rank", accessor: "id", sortAccessor: (_, index) => [0, 3, 1, 2][index] },
+    ];
+    const sort = [{ columnId: "rank", direction: "asc" }] as const;
+    const window = { offset: 1, limit: 2 };
+    const expected = [rows[2], rows[3], rows[1]];
+    const columnFilters = [{ columnId: "id", operator: "notEquals", value: "hide" }] as const;
+    try {
+      for (const active of [null, kernel]) {
+        setTableQueryKernel(active);
+        for (const locale of [undefined, "en"]) {
+          for (const filter of [{ columnFilters }, { columnFilters, query: "absent", predicate: () => true }]) {
+            const options = { columns, rows, sort, filter, locale };
+            expect(createTableModel(options).rows).toEqual(expected);
+            expect(createTableWindowModel({ ...options, window }).rows).toEqual(expected.slice(1));
+            const session = createTableQuerySession(options);
+            try {
+              expect(session.getWindow(window).rows).toEqual(expected.slice(1));
+            } finally {
+              session.dispose();
+            }
+          }
+        }
+      }
+    } finally {
+      setTableQueryKernel(null);
+    }
+  });
+
   test("matches sortAccessor without moving callbacks into Rust", () => {
     const rows = [
       { id: "a", score: 10 },

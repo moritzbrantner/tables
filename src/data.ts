@@ -40,6 +40,7 @@ export type TableColumnFilter = {
 export type TableDataColumn<TRow, TValue = unknown> = {
   align?: TableColumnAlign;
   ariaLabel?: string;
+  /** Query callbacks receive the position in the input rows, before filtering or sorting. */
   accessor: keyof TRow | ((row: TRow, rowIndex: number) => TValue);
   className?: string;
   filterable?: boolean;
@@ -48,7 +49,7 @@ export type TableDataColumn<TRow, TValue = unknown> = {
   maxWidth?: number;
   minWidth?: number;
   resizable?: boolean;
-  /** Pure, deterministic sort value. Invocation counts and order are unspecified. */
+  /** Pure sort value at the original input position. Invocation counts and order are unspecified. */
   sortAccessor?: (row: TRow, rowIndex: number) => string | number | boolean | Date | null;
   sortable?: boolean;
   sticky?: TableColumnSticky;
@@ -149,11 +150,21 @@ export function createTableModel<TRow>({
     };
   }
 
-  const filteredRows = filter && hasTableFilter(filter)
-    ? applyTableFilter(rows, columns, filter, locale)
+  // The split query path must carry original positions through filtering. Row
+  // identity cannot recover them when the same object occurs more than once.
+  const activeFilter = filter && hasTableFilter(filter) ? filter : null;
+  const sourceIndices: number[] | undefined = activeFilter && sort?.some((rule) => {
+    const column = columns.find((candidate) => candidate.id === rule.columnId);
+    return column?.sortAccessor || typeof column?.accessor === "function";
+  }) ? [] : undefined;
+  const filteredRows = activeFilter
+    ? filterTableRows(rows, columns, activeFilter, locale, sourceIndices)
     : Array.from(rows);
+  const sortColumns = sourceIndices && filteredRows.length !== rows.length
+    ? bindSourcePositions(columns, sourceIndices)
+    : columns;
   const sortedRows = sort && sort.length > 0
-    ? applyTableSort(filteredRows, columns, sort, locale)
+    ? applyTableSort(filteredRows, sortColumns, sort, locale)
     : filteredRows;
 
   return {
@@ -171,6 +182,32 @@ export function applyTableFilter<TRow>(
   filter: TableFilter<TRow>,
   locale?: string | readonly string[],
 ): TRow[] {
+  return filterTableRows(rows, columns, filter, locale);
+}
+
+function bindSourcePositions<TRow>(
+  columns: readonly TableDataColumn<TRow>[],
+  indices: readonly number[],
+): TableDataColumn<TRow>[] {
+  return columns.map((column) => {
+    const { accessor, sortAccessor } = column;
+    if (sortAccessor) {
+      return { ...column, sortAccessor: (row, index) => sortAccessor(row, indices[index]) };
+    }
+    if (typeof accessor === "function") {
+      return { ...column, accessor: (row, index) => accessor(row, indices[index]) };
+    }
+    return column;
+  });
+}
+
+function filterTableRows<TRow>(
+  rows: readonly TRow[],
+  columns: readonly TableDataColumn<TRow>[],
+  filter: TableFilter<TRow>,
+  locale?: string | readonly string[],
+  sourceIndices?: number[],
+): TRow[] {
   const query = filter.query?.trim() ?? "";
   const structuredFilters = filter.columnFilters ?? [];
 
@@ -178,9 +215,17 @@ export function applyTableFilter<TRow>(
     return Array.from(rows);
   }
 
+  const select = (matches: (row: TRow, index: number) => boolean) => {
+    if (!sourceIndices) return rows.filter(matches);
+    return rows.filter((row, index) => {
+      if (!matches(row, index)) return false;
+      sourceIndices.push(index);
+      return true;
+    });
+  };
   const kernel = getTableQueryKernel();
   if (!kernel || locale !== undefined) {
-    return applyTableFilterTypeScript(rows, columns, filter, locale);
+    return select(createRowMatcher(columns, filter, locale));
   }
 
   const builtIn = kernel.queryTable(rows, columns, filter, []);
@@ -188,19 +233,20 @@ export function applyTableFilter<TRow>(
     return rowsFromSourceIndices(rows, builtIn.sourceIndices);
   }
 
-  const predicateCandidates = structuredFilters.length > 0
-    ? kernel.queryTable(rows, columns, { columnFilters: structuredFilters }, []).sourceIndices
-    : rows.map((_, rowIndex) => rowIndex);
+  // Like the TypeScript matcher, predicates only supplement the built-in search.
   const included = new Set(builtIn.sourceIndices);
-
-  for (const rowIndex of predicateCandidates) {
-    const row = rows[rowIndex];
-    if (row !== undefined && filter.predicate(row, rowIndex, filter.query ?? "")) {
-      included.add(rowIndex);
-    }
+  const predicate = filter.predicate;
+  const matches = (row: TRow, index: number) =>
+    included.has(index) || (row !== undefined && predicate(row, index, filter.query ?? "") === true);
+  if (structuredFilters.length === 0) {
+    return select(matches);
   }
 
-  return rows.filter((_, rowIndex) => included.has(rowIndex));
+  const candidates = kernel.queryTable(rows, columns, { columnFilters: structuredFilters }, []);
+  for (const index of candidates.sourceIndices) {
+    if (matches(rows[index], index)) included.add(index);
+  }
+  return select((_, index) => included.has(index));
 }
 
 export function applyTableSort<TRow>(
@@ -362,12 +408,11 @@ export function updateTableState<TRow, TKey extends keyof TableState<TRow>>(
   };
 }
 
-function applyTableFilterTypeScript<TRow>(
-  rows: readonly TRow[],
+function createRowMatcher<TRow>(
   columns: readonly TableDataColumn<TRow>[],
   filter: TableFilter<TRow>,
   locale?: string | readonly string[],
-): TRow[] {
+): (row: TRow, rowIndex: number) => boolean {
   const query = filter.query?.trim() ?? "";
   const structuredFilters = filter.columnFilters ?? [];
   const searchColumns = getFilterColumns(columns, filter.queryColumnIds);
@@ -378,7 +423,7 @@ function applyTableFilterTypeScript<TRow>(
     columnFilter,
   }));
 
-  return rows.filter((row, rowIndex) => {
+  return (row, rowIndex) => {
     for (const { column, columnFilter } of resolvedFilters) {
       if (
         !column ||
@@ -399,7 +444,7 @@ function applyTableFilterTypeScript<TRow>(
     }
 
     return filter.predicate?.(row, rowIndex, filter.query ?? "") === true;
-  });
+  };
 }
 
 function applyTableSortTypeScript<TRow>(
