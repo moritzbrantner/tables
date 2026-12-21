@@ -145,6 +145,11 @@ export function OrdersTable({ rows }: { rows: Order[] }) {
 
 Custom `predicate` and `sortAccessor` functions remain JavaScript callbacks. Their results can be converted to typed columnar values for the Rust query operation; arbitrary functions are never serialized into Wasm.
 
+In a combined query, `accessor` and `sortAccessor` receive the row's index in the original
+`rows` snapshot. Filtering, sorting, and requesting a window do not renumber it. For example,
+`sortAccessor: (_, index) => priorities[index]` can read a parallel column even when two rows
+refer to the same object. A standalone `applyTableSort` uses the array supplied to that call.
+
 ## State API
 
 Virtual-table state is controlled through `state`, seeded through `initialState`, and reported through `onStateChange`.
