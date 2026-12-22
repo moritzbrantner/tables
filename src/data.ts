@@ -325,23 +325,17 @@ export function compareTableValues(
   right: string | number | boolean | Date | null | undefined,
   locale?: string | readonly string[],
 ): number {
-  if (left == null && right == null) {
-    return 0;
-  }
-
-  if (left == null) {
-    return 1;
-  }
-
-  if (right == null) {
-    return -1;
-  }
-
   const leftValue = left instanceof Date ? left.getTime() : left;
   const rightValue = right instanceof Date ? right.getTime() : right;
+  const leftNull = leftValue == null || Number.isNaN(leftValue);
+  const rightNull = rightValue == null || Number.isNaN(rightValue);
+
+  if (leftNull || rightNull) {
+    return Number(leftNull) - Number(rightNull);
+  }
 
   if (typeof leftValue === "number" && typeof rightValue === "number") {
-    return leftValue - rightValue;
+    return leftValue === rightValue ? 0 : leftValue - rightValue;
   }
 
   if (typeof leftValue === "boolean" && typeof rightValue === "boolean") {
@@ -651,8 +645,10 @@ function compareForSort(
   direction: TableSortDirection,
   collator: Intl.Collator,
 ): number {
-  const leftNull = left == null || (typeof left === "number" && !Number.isFinite(left));
-  const rightNull = right == null || (typeof right === "number" && !Number.isFinite(right));
+  const leftValue = left instanceof Date ? left.getTime() : left;
+  const rightValue = right instanceof Date ? right.getTime() : right;
+  const leftNull = leftValue == null || (typeof leftValue === "number" && !Number.isFinite(leftValue));
+  const rightNull = rightValue == null || (typeof rightValue === "number" && !Number.isFinite(rightValue));
 
   if (leftNull || rightNull) {
     if (leftNull && rightNull) {
@@ -662,8 +658,6 @@ function compareForSort(
     return leftNull === nullsFirst ? -1 : 1;
   }
 
-  const leftValue = left instanceof Date ? left.getTime() : left;
-  const rightValue = right instanceof Date ? right.getTime() : right;
   let comparison = 0;
 
   if (typeof leftValue === "number" && typeof rightValue === "number") {

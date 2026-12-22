@@ -205,6 +205,32 @@ describe.runIf(enabled)("tables Wasm parity", () => {
     }
   });
 
+  test("treats negative zero as zero when sorting and searching", () => {
+    const rows = [
+      { id: "c", change: 0 },
+      { id: "a", change: Math.round(0.2) },
+      { id: "b", change: Math.round(-0.2) },
+    ];
+    for (const type of ["number", undefined] as const) {
+      const columns: TableDataColumn<(typeof rows)[number]>[] = [
+        { accessor: "id", id: "id", type: "string" },
+        { accessor: "change", id: "change", type },
+      ];
+
+      for (const [filter, sort] of [
+        [null, [{ columnId: "change", direction: "asc" }, { columnId: "id", direction: "asc" }]],
+        [null, [{ columnId: "change", direction: "desc" }]],
+        [{ query: "-" }, []],
+      ] satisfies Array<[TableFilter<(typeof rows)[number]> | null, TableSortState]>) {
+        setTableQueryKernel(null);
+        const expected = createTableModel({ columns, filter, rows, sort });
+        const actual = kernel.queryTable(rows, columns, filter, sort);
+
+        expect(actual.sourceIndices.map((index) => rows[index].id)).toEqual(expected.rows.map((row) => row.id));
+      }
+    }
+  });
+
   test("matches sortAccessor without moving callbacks into Rust", () => {
     const rows = [
       { id: "a", score: 10 },
