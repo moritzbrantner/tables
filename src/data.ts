@@ -1,5 +1,6 @@
 import { getTableQueryKernel } from "./query-kernel";
 import type { TableRowKey } from "./row";
+import { createTableCollator, defaultTableCollator } from "./text-order";
 
 export {
   getTableRowKey,
@@ -121,7 +122,6 @@ export type TableModel<TRow> = {
 
 const MAX_COLLATION_CACHE_ENTRIES = 512;
 const MAX_LOCALE_COLLATOR_CACHE_ENTRIES = 16;
-const defaultTableCollator = createTableCollator(undefined);
 const tableCollatorsByLocale = new Map<string, Intl.Collator>();
 const collationCacheByCollator = new WeakMap<
   Intl.Collator,
@@ -764,19 +764,12 @@ function getTableCollator(locale?: string | readonly string[]) {
     return cached;
   }
 
-  const collator = createTableCollator(locale);
+  const collator = createTableCollator(normalizeLocaleInput(locale));
   if (tableCollatorsByLocale.size >= MAX_LOCALE_COLLATOR_CACHE_ENTRIES) {
     tableCollatorsByLocale.clear();
   }
   tableCollatorsByLocale.set(key, collator);
   return collator;
-}
-
-function createTableCollator(locale?: string | readonly string[]) {
-  return new Intl.Collator(normalizeLocaleInput(locale), {
-    numeric: true,
-    sensitivity: "base",
-  });
 }
 
 function compareCollatedStrings(collator: Intl.Collator, left: string, right: string): number {

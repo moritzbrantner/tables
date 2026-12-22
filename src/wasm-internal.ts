@@ -7,6 +7,7 @@ import {
   type TableSortState,
 } from "./data";
 import { validateTableQueryWindow } from "./query-window";
+import { rankTexts } from "./text-order";
 import type { PreparedTableQuery, TableQueryKernel, TableQueryResult, TableQueryWindow } from "./query-kernel";
 import type {
   FixedVirtualRangeOptions,
@@ -64,7 +65,15 @@ type GeneratedTablesWasmModule = {
 type IndexedColumn<TRow> = {
   column: TableDataColumn<TRow>;
   columnIndex: number;
+  /** Row values, kept until the first sort when some do not have the declared type. */
+  mistypedValues?: readonly unknown[];
   type: TableColumnType;
+};
+
+/** Numeric column of collation ranks; see `text-order.ts`. */
+type RankedColumn = {
+  columnIndex: number;
+  rankOf(text: string): number;
 };
 
 type PreparedTableIndex<TRow> = {
@@ -72,6 +81,8 @@ type PreparedTableIndex<TRow> = {
   columnsById: Map<string, TableDataColumn<TRow>>;
   index: GeneratedTableIndex;
   indexedById: Map<string, IndexedColumn<TRow>>;
+  inferredTypes: Map<string, TableColumnType>;
+  rankedById: Map<string, RankedColumn>;
   sortColumnIndices: Map<string, number>;
 };
 
@@ -202,6 +213,8 @@ function createPreparedTableIndexCache(module: GeneratedTablesWasmModule): Prepa
         columnsById: new Map(columns.map((column) => [column.id, column])),
         index,
         indexedById: new Map(),
+        inferredTypes: new Map(),
+        rankedById: new Map(),
         sortColumnIndices: new Map(),
       };
       cached.push(prepared as PreparedTableIndex<unknown>);
@@ -320,6 +333,12 @@ function prepareRustQuery<TRow>(
   const filters: WasmTableQuery["filters"] = [];
 
   for (const columnFilter of columnFilters) {
+    const ranked = prepareTextEqualityFilter(prepared, rows, columnFilter);
+    if (ranked) {
+      filters.push(ranked);
+      continue;
+    }
+
     const entry = ensureIndexedColumn(prepared, rows, columnFilter.columnId);
     if (!entry) {
       return { kind: "empty" };
@@ -385,17 +404,90 @@ function ensureIndexedColumn<TRow>(
 
   let type = column.type;
   let columnIndex: number;
+  let mistypedValues: readonly unknown[] | undefined;
   if (type !== undefined) {
-    columnIndex = addDeclaredColumn(prepared.index, rows, column, type);
+    ({ columnIndex, mistypedValues } = addDeclaredColumn(prepared.index, rows, column, type));
   } else {
     // Inference retains single-accessor-call semantics for heterogeneous input.
     const values = rows.map((row, rowIndex) => getColumnValue(column, row, rowIndex));
     type = inferTableColumnType(values);
     columnIndex = addValuesColumn(prepared.index, values, type);
   }
-  const indexed = { column, columnIndex, type } satisfies IndexedColumn<TRow>;
+  const indexed: IndexedColumn<TRow> = { column, columnIndex, mistypedValues, type };
   prepared.indexedById.set(columnId, indexed);
   return indexed;
+}
+
+function resolveColumnType<TRow>(
+  prepared: PreparedTableIndex<TRow>,
+  rows: readonly TRow[],
+  column: TableDataColumn<TRow>,
+): TableColumnType {
+  let type = column.type ?? prepared.indexedById.get(column.id)?.type ?? prepared.inferredTypes.get(column.id);
+  if (type === undefined) {
+    type = "unknown";
+    for (let rowIndex = 0; rowIndex < rows.length && type === "unknown"; rowIndex += 1) {
+      const value = rowIndex in rows ? getColumnValue(column, rows[rowIndex]!, rowIndex) : undefined;
+      if (value != null) {
+        type = inferTableColumnType([value]);
+        break;
+      }
+    }
+    prepared.inferredTypes.set(column.id, type);
+  }
+  return type;
+}
+
+function isTextType(type: TableColumnType): boolean {
+  return type !== "number" && type !== "date" && type !== "boolean";
+}
+
+function ensureRankedColumn<TRow>(
+  prepared: PreparedTableIndex<TRow>,
+  rows: readonly TRow[],
+  column: TableDataColumn<TRow>,
+): RankedColumn {
+  let ranked = prepared.rankedById.get(column.id);
+  if (!ranked) {
+    const values = rows.map((row, rowIndex) => getColumnValue(column, row, rowIndex));
+    ranked = addRankedColumn(prepared.index, values);
+    prepared.rankedById.set(column.id, ranked);
+  }
+  return ranked;
+}
+
+/** Equality follows the sort order: texts are equal when they share a rank. */
+function prepareTextEqualityFilter<TRow>(
+  prepared: PreparedTableIndex<TRow>,
+  rows: readonly TRow[],
+  filter: TableColumnFilter,
+): WasmTableQuery["filters"][number] | null {
+  const { operator } = filter;
+  const column = prepared.columnsById.get(filter.columnId);
+  if (
+    !column ||
+    filter.caseSensitive === true ||
+    filter.value == null ||
+    (operator !== "equals" && operator !== "notEquals" && operator !== "in") ||
+    !isTextType(resolveColumnType(prepared, rows, column))
+  ) {
+    return null;
+  }
+
+  const { columnIndex, rankOf } = ensureRankedColumn(prepared, rows, column);
+  const toRank = (value: unknown) => Array.isArray(value) ? -1 : rankOf(stableStringValue(value));
+  let value: WasmTableFilterValue;
+  if (operator === "in") {
+    const candidates: readonly unknown[] = Array.isArray(filter.value) ? filter.value : [];
+    value = {
+      includeNull: candidates.some((candidate) => candidate == null),
+      kind: "numbers",
+      values: candidates.flatMap((candidate) => candidate == null ? [] : [toRank(candidate)]),
+    };
+  } else {
+    value = { kind: "number", value: toRank(filter.value) };
+  }
+  return { caseSensitive: false, columnIndex, operator, value };
 }
 
 function ensureSortColumn<TRow>(
@@ -413,14 +505,49 @@ function ensureSortColumn<TRow>(
     return undefined;
   }
 
-  if (!column.sortAccessor) {
-    return ensureIndexedColumn(prepared, rows, columnId)?.columnIndex;
+  let columnIndex: number;
+  if (column.sortAccessor) {
+    const { sortAccessor } = column;
+    columnIndex = addSortColumn(prepared.index, rows.map((row, rowIndex) => sortAccessor(row, rowIndex)));
+  } else if (isTextType(resolveColumnType(prepared, rows, column))) {
+    columnIndex = ensureRankedColumn(prepared, rows, column).columnIndex;
+  } else {
+    const indexed = ensureIndexedColumn(prepared, rows, columnId)!;
+    columnIndex = indexed.mistypedValues
+      ? addSortColumn(prepared.index, indexed.mistypedValues)
+      : indexed.columnIndex;
+    indexed.mistypedValues = undefined;
   }
-
-  const values = rows.map((row, rowIndex) => column.sortAccessor?.(row, rowIndex));
-  const columnIndex = addValuesColumn(prepared.index, values, inferTableColumnType(values));
   prepared.sortColumnIndices.set(columnId, columnIndex);
   return columnIndex;
+}
+
+/** Orders values by what they are, like the TypeScript comparator, not by a declared type. */
+function addSortColumn(index: GeneratedTableIndex, values: readonly unknown[]): number {
+  const type = inferTableColumnType(values);
+  const matches = (value: unknown) =>
+    value == null ||
+    (type === "boolean" ? typeof value === "boolean" : typeof value === "number" || value instanceof Date);
+  if (isTextType(type) || !values.every(matches)) {
+    return addRankedColumn(index, values).columnIndex;
+  }
+  return type === "boolean"
+    ? addValuesColumn(index, values, type)
+    : addValuesColumn(index, values.map((value) => value instanceof Date ? value.getTime() : value), "number");
+}
+
+function addRankedColumn(index: GeneratedTableIndex, values: readonly unknown[]): RankedColumn {
+  // The TypeScript comparator orders invalid dates and non-finite numbers like null.
+  const { ranks, rankOf } = rankTexts(Array.from(values, (value) => {
+    if (typeof value === "string") {
+      return value;
+    }
+    const numeric = value instanceof Date ? value.getTime() : value;
+    return numeric == null || (typeof numeric === "number" && !Number.isFinite(numeric))
+      ? null
+      : stableStringValue(value);
+  }));
+  return { columnIndex: addValuesColumn(index, ranks, "number"), rankOf };
 }
 
 function addDeclaredColumn<TRow>(
@@ -428,7 +555,10 @@ function addDeclaredColumn<TRow>(
   rows: readonly TRow[],
   column: TableDataColumn<TRow>,
   type: TableColumnType,
-): number {
+): { columnIndex: number; mistypedValues?: readonly unknown[] } {
+  // Numeric and boolean kernels treat a value of another type as null. Sorting still
+  // has to order those values, so keep them the first time one appears.
+  let mistypedValues: unknown[] | undefined;
   if (type === "number" || type === "date") {
     const values = new Float64Array(rows.length);
     const validity = new Uint8Array(rows.length);
@@ -438,8 +568,14 @@ function addDeclaredColumn<TRow>(
       const numeric = toNumericColumnValue(value, type);
       values[rowIndex] = numeric;
       validity[rowIndex] = Number.isFinite(numeric) ? 1 : 0;
+      if (mistypedValues) {
+        mistypedValues.push(value);
+      } else if (value != null && !(type === "date" ? value instanceof Date : typeof value === "number")) {
+        mistypedValues = Array.from({ length: rowIndex }, (_, index) => validity[index] ? values[index] : null);
+        mistypedValues.push(value);
+      }
     }
-    return index.addNumericColumn(values, validity);
+    return { columnIndex: index.addNumericColumn(values, validity), mistypedValues };
   }
   if (type === "boolean") {
     const values = new Uint8Array(rows.length);
@@ -448,13 +584,21 @@ function addDeclaredColumn<TRow>(
       const value = rowIndex in rows ? getColumnValue(column, rows[rowIndex]!, rowIndex) : undefined;
       values[rowIndex] = value === true ? 1 : 0;
       validity[rowIndex] = typeof value === "boolean" ? 1 : 0;
+      if (mistypedValues) {
+        mistypedValues.push(value);
+      } else if (value != null && typeof value !== "boolean") {
+        mistypedValues = Array.from({ length: rowIndex }, (_, index) => validity[index] ? values[index] === 1 : null);
+        mistypedValues.push(value);
+      }
     }
-    return index.addBooleanColumn(values, validity);
+    return { columnIndex: index.addBooleanColumn(values, validity), mistypedValues };
   }
-  return index.addStringColumn(rows.map((row, rowIndex) => {
-    const value = getColumnValue(column, row, rowIndex);
-    return value == null ? null : stableStringValue(value);
-  }));
+  return {
+    columnIndex: index.addStringColumn(rows.map((row, rowIndex) => {
+      const value = getColumnValue(column, row, rowIndex);
+      return value == null ? null : stableStringValue(value);
+    })),
+  };
 }
 
 function addValuesColumn(
