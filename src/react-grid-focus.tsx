@@ -155,12 +155,15 @@ export function useGridFocus<TRow>({
         return;
       }
 
+      // Compare with the visible area, not the rendered range: overscan rows are
+      // rendered outside the viewport, and focusing them does not scroll.
       let nextTop = scrollOffsetRef.current.top;
-      if (position.rowIndex < rowRange.startIndex) {
-        nextTop = position.rowIndex * rowHeight;
-      } else if (position.rowIndex >= rowRange.endIndex) {
-        const bodyViewportHeight = Math.max(rowHeight, viewport.height - rowHeight);
-        nextTop = Math.max(0, (position.rowIndex + 1) * rowHeight - bodyViewportHeight);
+      const rowStart = position.rowIndex * rowHeight;
+      const bodyViewportHeight = Math.max(rowHeight, viewport.height - rowHeight);
+      if (rowStart < nextTop) {
+        nextTop = rowStart;
+      } else if (rowStart + rowHeight > nextTop + bodyViewportHeight) {
+        nextTop = rowStart + rowHeight - bodyViewportHeight;
       }
 
       let nextLeft = scrollOffsetRef.current.left;
@@ -201,8 +204,6 @@ export function useGridFocus<TRow>({
       navigationColumns,
       rowCount,
       rowHeight,
-      rowRange.endIndex,
-      rowRange.startIndex,
       scrollOffsetRef,
       scrollTo,
       stickyLeftWidth,

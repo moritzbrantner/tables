@@ -22,6 +22,48 @@ const columns: TableColumn<Row>[] = [
 ];
 
 describe("VirtualTable keyboard grid", () => {
+  it("scrolls the focused row into view instead of leaving it in the overscan", async () => {
+    // A 44px header plus five visible 44px body rows.
+    const clientHeight = vi
+      .spyOn(HTMLElement.prototype, "clientHeight", "get")
+      .mockReturnValue(264);
+    try {
+      const user = userEvent.setup();
+      render(
+        <VirtualTable
+          columnVirtualization={false}
+          columns={columns}
+          rowKey="id"
+          rows={Array.from({ length: 100 }, (_, index) => ({
+            id: String(index),
+            name: `Row ${index}`,
+            value: index,
+          }))}
+        />,
+      );
+      const grid = screen.getByRole("grid");
+
+      screen.getAllByRole("gridcell")[0].focus();
+      await user.keyboard("{ArrowDown>4/}");
+      expect(document.activeElement?.textContent).toBe("Row 4");
+      expect(grid.scrollTop).toBe(0);
+
+      await user.keyboard("{ArrowDown}");
+      expect(document.activeElement?.textContent).toBe("Row 5");
+      expect(grid.scrollTop).toBe(44);
+
+      await user.keyboard("{PageDown}");
+      expect(document.activeElement?.textContent).toBe("Row 10");
+      expect(grid.scrollTop).toBe(6 * 44);
+
+      await user.keyboard("{ArrowUp>5/}");
+      expect(document.activeElement?.textContent).toBe("Row 5");
+      expect(grid.scrollTop).toBe(5 * 44);
+    } finally {
+      clientHeight.mockRestore();
+    }
+  });
+
   it("uses one roving data-cell tab stop and navigates with arrows and boundaries", async () => {
     const user = userEvent.setup();
     render(

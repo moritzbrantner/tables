@@ -40,50 +40,37 @@ export function useColumnResize<TRow>({
       return;
     }
 
+    // Sizing is reported from the event handlers, not from a state updater: React
+    // may run updaters during render, and runs them twice in StrictMode.
+    const getWidth = (event: PointerEvent) =>
+      clampColumnWidth(
+        columns.find((candidate) => candidate.id === resizeState.columnId),
+        resizeState.startWidth + event.clientX - resizeState.startX,
+      );
     const handlePointerMove = (event: PointerEvent) => {
-      setResizeState((current) => {
-        if (!current) {
-          return current;
-        }
+      const currentWidth = getWidth(event);
 
-        const column = columns.find((candidate) => candidate.id === current.columnId);
-        const currentWidth = clampColumnWidth(
-          column,
-          current.startWidth + event.clientX - current.startX,
-        );
-
-        if (columnResizeMode === "onChange") {
-          setColumnSizing({
-            ...columnSizing,
-            [current.columnId]: currentWidth,
-          });
-        }
-
-        return {
-          ...current,
-          currentWidth,
-        };
-      });
+      if (columnResizeMode === "onChange") {
+        setColumnSizing({ ...columnSizing, [resizeState.columnId]: currentWidth });
+      }
+      setResizeState({ ...resizeState, currentWidth });
     };
-    const handlePointerUp = () => {
-      setResizeState((current) => {
-        if (current && columnResizeMode === "onEnd") {
-          setColumnSizing({
-            ...columnSizing,
-            [current.columnId]: current.currentWidth,
-          });
-        }
-
-        return null;
-      });
+    const handlePointerUp = (event: PointerEvent) => {
+      if (columnResizeMode === "onEnd") {
+        setColumnSizing({ ...columnSizing, [resizeState.columnId]: getWidth(event) });
+      }
+      setResizeState(null);
     };
+    const handlePointerCancel = () => setResizeState(null);
 
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerCancel);
 
     return () => {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerCancel);
     };
   }, [columnSizing, columnResizeMode, columns, resizeState, setColumnSizing]);
 
