@@ -18,7 +18,7 @@
 
 ## Query boundary
 
-The TypeScript adapter evaluates JavaScript accessors while preparing typed columns. Numeric/date and boolean columns cross as typed arrays; string-like values cross as stable strings. Rust then owns the built-in operation:
+The TypeScript adapter evaluates JavaScript accessors while preparing typed columns. Numeric/date and boolean columns cross as typed arrays; string-like values cross as stable strings for search and case-sensitive filters, and as numeric collation ranks for sorting and case-insensitive equality. Rust then owns the built-in operation:
 
 1. structured filters are ANDed;
 2. optional global search is applied;

@@ -205,6 +205,61 @@ describe.runIf(enabled)("tables Wasm parity", () => {
     }
   });
 
+  test("orders and matches text identically before and after Wasm loads", () => {
+    type Row = { id: number; name: unknown; tags: readonly string[]; at: unknown };
+    const names = ["Item 10", "item 2", "Item 1", "Zoe", "adam", "Café", "cafe", "CAFÉ", null, "", "Item 2", "10", "9"];
+    const rows: Row[] = names.map((name, id) => ({
+      at: id % 5 === 4 ? null : new Date(Date.UTC(2026, 0, 28 - id)).toISOString(),
+      id,
+      name,
+      tags: [name ?? "none"],
+    }));
+    const epochRows = rows.map((row) => ({ ...row, at: row.at === null ? null : Date.parse(String(row.at)) }));
+    const columns = (type?: "string"): TableDataColumn<Row>[] => [
+      { accessor: "id", id: "id", type: "number" },
+      { accessor: "name", id: "name", type },
+      { accessor: "tags", id: "tags", type: type ? "json" : undefined },
+      { accessor: "at", id: "at", type: "date" },
+      { accessor: "id", id: "derived", sortAccessor: (row) => row.name as string | null },
+    ];
+    const sorts: TableSortState[] = ["name", "tags", "at", "derived"].flatMap((columnId) =>
+      (["asc", "desc"] as const).flatMap((direction) => [
+        [{ columnId, direction }],
+        [{ columnId, direction }, { columnId: "id", direction: "desc" as const }],
+      ]),
+    );
+    const filters: Array<TableFilter<Row> | null> = [
+      null,
+      ...(["equals", "notEquals"] as const).flatMap((operator) =>
+        ["cafe", "ITEM 2", "missing", "", null, 9].map((value) => ({
+          columnFilters: [{ columnId: "name", operator, value }],
+        })),
+      ),
+      { columnFilters: [{ caseSensitive: true, columnId: "name", operator: "equals", value: "cafe" }] },
+      { columnFilters: [{ columnId: "name", operator: "in", value: ["café", null, "missing"] }] },
+      { columnFilters: [{ columnId: "tags", operator: "equals", value: "[CAFE]" }] },
+    ];
+
+    for (const source of [rows, epochRows]) {
+      for (const candidateColumns of [columns("string"), columns()]) {
+        for (const sort of [[], ...sorts]) {
+          for (const filter of filters) {
+            setTableQueryKernel(null);
+            const expected = createTableModel({ columns: candidateColumns, filter, rows: source, sort });
+            const actual = kernel.queryTable(source, candidateColumns, filter, sort);
+
+            expect(actual.sourceIndices, JSON.stringify({ filter, sort })).toEqual(expected.rows.map((row) => row.id));
+          }
+        }
+      }
+    }
+
+    const ascending = kernel.queryTable(rows, columns("string"), null, [{ columnId: "name", direction: "asc" }]);
+    expect(ascending.sourceIndices.map((index) => names[index])).toEqual(
+      ["", "9", "10", "adam", "Café", "cafe", "CAFÉ", "Item 1", "item 2", "Item 2", "Item 10", "Zoe", null],
+    );
+  });
+
   test("treats negative zero as zero when sorting and searching", () => {
     const rows = [
       { id: "c", change: 0 },

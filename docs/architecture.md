@@ -43,7 +43,7 @@ Durable view state remains storage-agnostic. Applications may serialize table-ow
 
 ## Query boundary
 
-Built-in query behavior belongs to `tables-core` and must remain deterministic across TypeScript compatibility and Rust/Wasm execution. React presentation state such as column visibility and display order must not silently change filtering or sorting semantics unless the public query contract explicitly says so.
+Built-in query behavior belongs to `tables-core` and must remain deterministic across TypeScript compatibility and Rust/Wasm execution. Text order is the one part Rust does not decide: `src/text-order.ts` owns the `Intl.Collator`, the TypeScript path compares with it, and the Wasm adapter sends each text column's collation ranks as numbers. Rust sorts and compares those ranks for sorting and case-insensitive equality, so no collation library ships in Wasm. React presentation state such as column visibility and display order must not silently change filtering or sorting semantics unless the public query contract explicitly says so.
 
 Custom JavaScript callbacks such as predicates or sort accessors remain adapter callbacks; arbitrary functions are never serialized into Wasm.
 

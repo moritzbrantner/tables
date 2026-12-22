@@ -43,8 +43,9 @@ describe("Wasm table index reuse", () => {
 
     expect(stats.created).toBe(1);
     expect(stats.queries).toBe(2);
-    expect(stats.stringColumns).toBe(3);
-    expect(stats.numericColumns).toBe(1);
+    // Text sorts by collation rank, so region crosses as numbers instead of strings.
+    expect(stats.stringColumns).toBe(2);
+    expect(stats.numericColumns).toBe(2);
     expect(stats.booleanColumns).toBe(0);
   });
 

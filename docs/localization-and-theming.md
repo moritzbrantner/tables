@@ -10,7 +10,7 @@
 
 ## Locale-aware client processing
 
-`VirtualTable` accepts `locale`, which is forwarded to the built-in client-side string filtering and sorting path. The TypeScript path uses locale-aware case folding and `Intl.Collator` for string comparison. When `locale` is omitted, the existing canonical query/Wasm behavior remains unchanged. Locale is configuration, not table state, so it is not serialized by the durable view-state codec.
+`VirtualTable` accepts `locale`, which is forwarded to the built-in client-side string filtering and sorting path. The TypeScript path uses locale-aware case folding and `Intl.Collator` for string comparison. When `locale` is omitted, text uses the runtime's default locale with the same natural, case- and accent-insensitive order, both before and after Wasm loads. Locale is configuration, not table state, so it is not serialized by the durable view-state codec.
 
 Number, currency, date, and other domain formatting still belongs in cell renderers or the host application.
 
