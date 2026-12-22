@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyTableFilter,
   applyTableSort,
+  compareTableValues,
   createTableModel,
   getNextSortState,
   type TableDataColumn,
@@ -179,6 +180,35 @@ describe("table data semantics", () => {
     expect(
       applyTableSort(rows, accessorColumns, [{ columnId: "score", direction: "asc" }]).map((row) => row.id),
     ).toEqual(["a", "c", "b", "d"]);
+  });
+
+  it("orders invalid dates and non-finite numbers like nulls instead of scrambling valid rows", () => {
+    const days = [9, null, 3, 7, null, 1, 8, 2, null, 5, 4, 6];
+    const mixed = days.map((day, index) => ({
+      ...rows[0],
+      createdAt: new Date(day === null ? Number.NaN : Date.UTC(2026, 0, day)),
+      id: `${day ?? "invalid"}-${index}`,
+      score: day ?? Number.NaN,
+    }));
+    const ascending = [
+      "1-5", "2-7", "3-2", "4-10", "5-9", "6-11", "7-3", "8-6", "9-0",
+      "invalid-1", "invalid-4", "invalid-8",
+    ];
+    const accessorColumns = columns.map((column) =>
+      column.id === "createdAt" ? { ...column, sortAccessor: (row: Row) => row.createdAt } : column,
+    );
+
+    for (const candidateColumns of [columns, accessorColumns]) {
+      expect(
+        applyTableSort(mixed, candidateColumns, [{ columnId: "createdAt", direction: "asc" }]).map((row) => row.id),
+      ).toEqual(ascending);
+    }
+
+    for (const columnId of ["createdAt", "score"] as const) {
+      expect(
+        [...mixed].sort((left, right) => compareTableValues(left[columnId], right[columnId])).map((row) => row.id),
+      ).toEqual(ascending);
+    }
   });
 
   it("creates a filtered and sorted model with stable counts", () => {
