@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { StrictMode, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { VirtualTable, type TableColumn } from "./react";
@@ -562,6 +563,73 @@ describe("VirtualTable", () => {
       "Alpha",
       "20",
     ]);
+  });
+
+  it.each(["onChange", "onEnd"] as const)(
+    "reports controlled %s sizing once per pointer event without updating during render",
+    (columnResizeMode) => {
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      const widths: Array<number | undefined> = [];
+      function Host() {
+        const [columnSizing, setColumnSizing] = useState<Record<string, number>>({});
+        return (
+          <VirtualTable
+            columnResizeMode={columnResizeMode}
+            columnResizing
+            columnVirtualization={false}
+            columns={columns}
+            height={240}
+            onStateChange={({ state }) => {
+              widths.push(state.columnSizing.value);
+              setColumnSizing(state.columnSizing);
+            }}
+            rowKey="id"
+            rows={rows}
+            state={{ columnSizing }}
+          />
+        );
+      }
+
+      try {
+        render(<StrictMode><Host /></StrictMode>);
+        fireEvent(
+          screen.getByRole("button", { name: /resize value/i }),
+          createPointerEvent("pointerdown", 0),
+        );
+        fireEvent(window, createPointerEvent("pointermove", 10));
+        fireEvent(window, createPointerEvent("pointermove", 20));
+        fireEvent(window, createPointerEvent("pointerup", 20));
+
+        expect(widths).toEqual(columnResizeMode === "onChange" ? [110, 120] : [120]);
+        expect(consoleError).not.toHaveBeenCalled();
+      } finally {
+        consoleError.mockRestore();
+      }
+    },
+  );
+
+  it("stops resizing when the browser cancels the pointer", () => {
+    const onStateChange = vi.fn();
+    render(
+      <VirtualTable
+        columnResizing
+        columnVirtualization={false}
+        columns={columns}
+        height={240}
+        onStateChange={onStateChange}
+        rowKey="id"
+        rows={rows}
+      />,
+    );
+
+    fireEvent(
+      screen.getByRole("button", { name: /resize value/i }),
+      createPointerEvent("pointerdown", 0),
+    );
+    fireEvent(window, createPointerEvent("pointercancel", 0));
+    fireEvent(window, createPointerEvent("pointermove", 80));
+
+    expect(onStateChange).not.toHaveBeenCalled();
   });
 
   it("resets column sizing on resize handle double-click", () => {
