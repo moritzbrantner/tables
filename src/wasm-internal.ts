@@ -674,7 +674,9 @@ function toNumericColumnValue(value: unknown, type: TableColumnType): number {
   if (type === "date") {
     return value instanceof Date ? value.getTime() : Number.NaN;
   }
-  return typeof value === "number" ? value : Number.NaN;
+  // Adding zero turns -0 into 0. Rust orders and prints the two differently;
+  // JavaScript comparison and String() do not.
+  return typeof value === "number" ? value + 0 : Number.NaN;
 }
 
 function toNumericFilterValue(value: unknown, type: TableColumnType): number | null {
