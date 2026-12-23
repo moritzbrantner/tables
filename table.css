@@ -11,6 +11,8 @@
   color: var(--mb-table-text);
   font: inherit;
   max-width: 100%;
+  /* Lets a grid or flex parent shrink the table, which then scrolls inside itself. */
+  min-width: 0;
 }
 
 .mb-native-table__scroll {
