@@ -61,7 +61,7 @@ export function ResultsTable({ rows }: { rows: Measurement[] }) {
 }
 ```
 
-The semantic table accepts host classes, per-column classes, row classes, CSS widths, density presets, an optional caption, and an optional empty state. Its default stylesheet uses `--mb-table-*` custom properties and inherits host typography, so applications can theme it without a design-system dependency.
+The semantic table accepts host classes, per-column classes, row classes, CSS widths, density presets, an optional caption, and an optional empty state. Its default stylesheet uses `--mb-table-*` custom properties and inherits host typography, so applications can theme it without a design-system dependency. Those properties default to the host's `--border`, `--muted`, `--muted-foreground`, `--card` and `--card-foreground` colors when they exist, so the table also follows a dark theme.
 
 ## Virtual table
 

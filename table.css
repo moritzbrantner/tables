@@ -1,15 +1,18 @@
+/* Colors follow the host's shadcn-style tokens when it has them. They must be complete colors. */
 .mb-native-table {
-  --mb-table-border: #d7dee8;
-  --mb-table-cell-border: #edf1f6;
-  --mb-table-header-bg: #f7f9fc;
-  --mb-table-row-bg: #ffffff;
-  --mb-table-row-alt-bg: #fbfcfe;
-  --mb-table-row-hover-bg: #f5f8fb;
-  --mb-table-text: #172033;
-  --mb-table-muted: #697386;
+  --mb-table-border: var(--border, #d7dee8);
+  --mb-table-cell-border: var(--border, #edf1f6);
+  --mb-table-header-bg: var(--muted, #f7f9fc);
+  --mb-table-row-bg: var(--card, #ffffff);
+  --mb-table-row-alt-bg: color-mix(in srgb, var(--muted, #f5f8fb) 40%, var(--mb-table-row-bg));
+  --mb-table-row-hover-bg: color-mix(in srgb, var(--muted, #ebf1f7) 50%, var(--mb-table-row-bg));
+  --mb-table-text: var(--card-foreground, #172033);
+  --mb-table-muted: var(--muted-foreground, #697386);
   color: var(--mb-table-text);
   font: inherit;
   max-width: 100%;
+  /* Lets a grid or flex parent shrink the table, which then scrolls inside itself. */
+  min-width: 0;
 }
 
 .mb-native-table__scroll {
