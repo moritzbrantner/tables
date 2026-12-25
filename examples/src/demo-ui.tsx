@@ -5,7 +5,6 @@ import type {
   InputHTMLAttributes,
   LabelHTMLAttributes,
   ReactElement,
-  ReactNode,
 } from "react";
 
 function cx(...values: Array<false | null | string | undefined>): string {
@@ -94,39 +93,8 @@ export function DescriptionListDetail({ className, ...props }: HTMLAttributes<HT
   return <dd className={cx("demo-description-list__detail", className)} {...props} />;
 }
 
-export function Empty({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cx("demo-empty", className)} {...props} />;
-}
-
-export function EmptyHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cx("demo-empty__header", className)} {...props} />;
-}
-
-export function EmptyDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cx("demo-empty__description", className)} {...props} />;
-}
-
 export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
   return <label className={cx("demo-label", className)} {...props} />;
-}
-
-type MetricStripItem = {
-  id: string;
-  label: ReactNode;
-  value: ReactNode;
-};
-
-export function MetricStrip({ className, items }: { className?: string; items: readonly MetricStripItem[] }) {
-  return (
-    <dl className={cx("demo-metric-strip", className)}>
-      {items.map((item) => (
-        <div className="demo-metric-strip__item" key={item.id}>
-          <dt>{item.label}</dt>
-          <dd>{item.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
 }
 
 type ToggleGroupContextValue = {
@@ -181,27 +149,6 @@ export function ToolbarGroup({ className, ...props }: HTMLAttributes<HTMLDivElem
 
 export function ToolbarSpacer({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div aria-hidden="true" className={cx("demo-toolbar__spacer", className)} {...props} />;
-}
-
-type ViewHeaderProps = HTMLAttributes<HTMLElement> & {
-  actions?: ReactNode;
-  description?: ReactNode;
-  eyebrow?: ReactNode;
-  title?: ReactNode;
-};
-
-export function ViewHeader({ actions, children, className, description, eyebrow, title, ...props }: ViewHeaderProps) {
-  return (
-    <section className={cx("demo-view-header", className)} {...props}>
-      <div className="demo-view-header__copy">
-        {eyebrow ? <p className="demo-view-header__eyebrow">{eyebrow}</p> : null}
-        {title ? <h1>{title}</h1> : null}
-        {description ? <p>{description}</p> : null}
-      </div>
-      {actions ? <div className="demo-view-header__actions">{actions}</div> : null}
-      {children}
-    </section>
-  );
 }
 
 type SearchFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> & {

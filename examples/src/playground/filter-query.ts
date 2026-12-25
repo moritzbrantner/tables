@@ -1,4 +1,4 @@
-import type { TableFilter } from "@moritzbrantner/tables";
+import type { TableColumn, TableFilter } from "@moritzbrantner/tables";
 
 export function updateFilterQuery<TRow>(
   filter: TableFilter<TRow> | null,
@@ -18,4 +18,24 @@ export function updateFilterQuery<TRow>(
     Boolean(rest.queryColumnIds?.length);
 
   return hasRemainingFilterState ? rest : null;
+}
+
+/** Searches the text columns only: numbers and dates are matched as stored, not as shown. */
+export function searchTextColumns<TRow>(
+  filter: TableFilter<TRow> | null,
+  query: string,
+  columns: readonly TableColumn<TRow>[],
+): TableFilter<TRow> | null {
+  const rest: TableFilter<TRow> = { ...filter };
+  delete rest.queryColumnIds;
+  const next = updateFilterQuery(rest, query);
+
+  return next?.query
+    ? {
+        ...next,
+        queryColumnIds: columns
+          .filter((column) => column.type === "string")
+          .map((column) => column.id),
+      }
+    : next;
 }

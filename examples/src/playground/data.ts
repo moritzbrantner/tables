@@ -103,15 +103,14 @@ export function formatDate(value: Date): string {
   return value.toLocaleDateString("en-US", {
     day: "2-digit",
     month: "short",
+    // The rows hold UTC days; a local time zone would show some of them a day early.
+    timeZone: "UTC",
     year: "numeric",
   });
 }
 
-export function formatCompact(value: number): string {
-  return Intl.NumberFormat("en-US", {
-    maximumFractionDigits: 1,
-    notation: "compact",
-  }).format(value);
+export function formatCount(value: number): string {
+  return value.toLocaleString("en-US");
 }
 
 export function formatPercent(value: number): string {

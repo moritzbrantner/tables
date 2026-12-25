@@ -9,8 +9,8 @@ import {
 } from "@moritzbrantner/tables";
 import { loadTableWasmKernel } from "@moritzbrantner/tables/wasm";
 import "../../table.css";
-import { Alert, AlertDescription, Button, ViewHeader } from "./demo-ui";
-import { ExampleNav } from "./playground/example-nav";
+import { Alert, AlertDescription, Button } from "./demo-ui";
+import { SiteShell } from "./playground/site-shell";
 import { TablePanel } from "./playground/table-panel";
 import "./styles.css";
 
@@ -61,28 +61,46 @@ type ComparisonTarget = {
   virtualization: string;
 };
 
+/** Names from scripts/benchmark-table-query.ts. */
+const workloadLabels: Record<string, string> = {
+  "controlled-state-update": "Store a new sort and filter",
+  "global-filter": "Search all columns",
+  "model-query": "Search, filter and sort together",
+  "multi-column-sort": "Sort by three columns",
+  "quick-comparison-model": "Quick comparison, this package",
+  "quick-comparison-reference": "Quick comparison, plain JavaScript",
+  "structured-filter": "Filter two columns",
+};
+
 const benchmarkColumns: TableColumnDef<BenchmarkResult>[] = [
-  { accessor: "workload", header: "Workload", id: "workload", minWidth: 190 },
+  {
+    accessor: "workload",
+    cell: ({ value }) => workloadLabels[String(value)] ?? String(value),
+    header: "What was run",
+    id: "workload",
+    minWidth: 150,
+  },
   {
     accessor: "size",
     align: "end",
-    cell: ({ value }) => Number(value).toLocaleString(),
+    cell: ({ value }) => Number(value).toLocaleString("en-US"),
     header: "Rows",
     id: "size",
-    width: 110,
+    width: 80,
   },
   {
     accessor: "medianMs",
     align: "end",
-    cell: ({ value }) => `${Number(value).toFixed(3)} ms`,
+    cell: ({ value }) => formatDuration(Number(value)),
     header: "Median",
     id: "median",
-    width: 130,
+    width: 90,
   },
   {
     accessor: "samplesMs",
+    align: "end",
     cell: ({ value }) => (value as number[]).map((sample) => sample.toFixed(2)).join(", "),
-    header: "Samples (ms)",
+    header: "Each run (ms)",
     id: "samples",
     minWidth: 260,
   },
@@ -99,22 +117,22 @@ const browserComparisonColumns: TableColumnDef<BrowserComparisonResult>[] = [
   {
     accessor: "tablesMedianMs",
     align: "end",
-    cell: ({ value }) => `${Number(value).toFixed(3)} ms`,
-    header: "tables",
+    cell: ({ value }) => formatDuration(Number(value)),
+    header: "This package",
     id: "tables",
   },
   {
     accessor: "referenceMedianMs",
     align: "end",
-    cell: ({ value }) => `${Number(value).toFixed(3)} ms`,
-    header: "Reference JS",
+    cell: ({ value }) => formatDuration(Number(value)),
+    header: "Plain JavaScript",
     id: "reference",
   },
   {
     accessor: "ratio",
     align: "end",
-    cell: ({ value }) => `${Number(value).toFixed(2)}×`,
-    header: "tables / reference",
+    cell: ({ value }) => (Number(value) > 0 ? `${Number(value).toFixed(2)}×` : "–"),
+    header: "Ratio",
     id: "ratio",
   },
 ];
@@ -134,13 +152,13 @@ const comparisonTargetColumns: TableColumnDef<ComparisonTarget>[] = [
   { accessor: "approach", header: "Approach", id: "approach", minWidth: 260 },
   {
     accessor: "virtualization",
-    header: "Virtualization",
+    header: "Renders only what is on screen",
     id: "virtualization",
     minWidth: 250,
   },
   {
     accessor: "benchmarkStatus",
-    header: "Performance evidence",
+    header: "Measured",
     id: "benchmark-status",
     minWidth: 220,
   },
@@ -148,32 +166,32 @@ const comparisonTargetColumns: TableColumnDef<ComparisonTarget>[] = [
 
 const comparisonTargets: ComparisonTarget[] = [
   {
-    approach: "Table-owned React components plus headless query/model utilities",
+    approach: "React components, and the same search and sorting without a component",
     benchmarkStatus: "Measured on this page",
     library: "@moritzbrantner/tables",
     url: "https://github.com/moritzbrantner/tables",
-    virtualization: "Built-in row and optional column virtualization",
+    virtualization: "Rows, and columns if you turn it on",
   },
   {
-    approach: "Headless table state and row models",
-    benchmarkStatus: "Pinned headless query harness: 8.21.3",
+    approach: "Table state and row logic without components; you write the markup",
+    benchmarkStatus: "Search and sorting only, version 8.21.3; not shown here",
     library: "TanStack Table",
     url: "https://tanstack.com/table/latest/docs/overview",
-    virtualization: "Composed with a virtualization library such as TanStack Virtual",
+    virtualization: "With a second library such as TanStack Virtual",
   },
   {
-    approach: "Integrated React data grid",
-    benchmarkStatus: "Pinned production browser harness: 36.2.0",
+    approach: "Ready-made React data grid",
+    benchmarkStatus: "Browser comparison, version 36.2.0",
     library: "AG Grid Community",
     url: "https://www.ag-grid.com/react-data-grid/getting-started/",
-    virtualization: "Built-in row and column DOM virtualization",
+    virtualization: "Rows and columns",
   },
   {
-    approach: "Integrated Material UI data grid",
-    benchmarkStatus: "Pinned production browser harness: 9.14.0",
+    approach: "Ready-made data grid in the Material UI style",
+    benchmarkStatus: "Browser comparison, version 9.14.0",
     library: "MUI X Data Grid Community",
     url: "https://mui.com/x/react-data-grid/",
-    virtualization: "Built-in row and column virtualization",
+    virtualization: "Rows and columns",
   },
 ];
 
@@ -239,29 +257,24 @@ function BenchmarksPage() {
   };
 
   return (
-    <main className="app-shell">
-      <header className="site-header">
-        <a className="site-header__brand" href="./">
-          @moritzbrantner/tables
-        </a>
-        <ExampleNav page="benchmarks" />
-      </header>
-
-      <ViewHeader
-        className="hero"
-        description="Performance evidence is kept reproducible and scoped. CI captures the repository benchmark suite; the browser comparison runs both implementations on your current device."
-        eyebrow="Evidence"
-        title="Benchmarks"
-      />
-
+    <SiteShell
+      description={
+        <p>
+          How long searching, filtering and sorting take, measured on every deployment of this site
+          and, if you like, in your own browser.
+        </p>
+      }
+      page="benchmarks"
+      title="Benchmarks"
+    >
       <div className="content-grid benchmark-grid">
         <TablePanel
-          title="Latest Pages CI query benchmark"
-          description="One warm-up and five timed samples per workload. The table shows the median and the individual samples captured by the Pages deployment runner."
+          title="Measured for this version of the site"
+          description="Generated accounts with five columns, on the server that builds this site. Each task ran once to warm up, then five times. Lower is better. Drawing the table is not included, and this machine uses the TypeScript version of the search and sorting; a browser uses the WebAssembly version."
         >
           {report ? (
             <>
-              <p className="benchmark-environment">{environment}</p>
+              <p className="benchmark-conclusion">{summarizeReport(report)}</p>
               <Table
                 ariaLabel="Latest CI query benchmark results"
                 columns={benchmarkColumns}
@@ -270,31 +283,29 @@ function BenchmarksPage() {
                 rows={report.results}
               />
               <p className="benchmark-footnote">
-                {report.methodology.timing}. Sample count: {report.methodology.sampleCount}.
+                Machine: {environment}.
               </p>
             </>
           ) : reportError ? (
             <Alert>
               <AlertDescription>
-                The generated CI snapshot is not available in this local build. GitHub Pages adds it after the site build by running the repository benchmark script.
+                The measurements could not be loaded. A local build does not include them; the published site does.
               </AlertDescription>
             </Alert>
           ) : (
-            <p className="benchmark-footnote">Loading benchmark evidence…</p>
+            <p className="benchmark-footnote">Loading the measurements…</p>
           )}
         </TablePanel>
 
         <TablePanel
-          title="Same-browser quick comparison"
-          description="This compares the production Rust/Wasm-backed table query model with plain JavaScript using the same generated-fixture semantics: an exact stage filter, name-only case-insensitive search, and stable multi-column sort. It is a local reference, not a universal ranking."
+          title="Compare with plain JavaScript on your device"
+          description="Runs one search, one filter and a sort by two columns in this browser: once with this package, once with a hand-written filter and sort. Takes a few seconds; the page may pause."
         >
           <div className="benchmark-actions">
-            <a href="./references/">Compare AG Grid and MUI X in this browser</a>
-            <a href="./windowed.html">Try windowed queries</a>
             <Button disabled={running} onClick={runBrowserComparison}>
               {running ? "Running…" : "Run in this browser"}
             </Button>
-            <span>5 timed samples after preparation and warm-up · 1k, 10k, and 50k rows</span>
+            <span>1,000, 10,000 and 50,000 rows, five runs each</span>
           </div>
           {browserError ? (
             <Alert>
@@ -303,6 +314,9 @@ function BenchmarksPage() {
           ) : null}
           {browserResults.length > 0 ? (
             <>
+              <p aria-live="polite" className="benchmark-conclusion">
+                {summarizeComparison(browserResults)}
+              </p>
               <Table
                 ariaLabel="Same-browser query comparison"
                 columns={browserComparisonColumns}
@@ -311,15 +325,15 @@ function BenchmarksPage() {
                 rows={browserResults}
               />
               <p className="benchmark-footnote">
-                The immutable row snapshot is prepared before timed samples, so this measures repeated query work rather than one-time Wasm materialization. A ratio below 1.00 means the tables query completed faster in this run; above 1.00 means the reference JavaScript completed faster.
+                Ratio: time of this package divided by time of plain JavaScript, so below 1.00× this package was faster. Handing the rows to the query engine happens once, before the clock starts.
               </p>
             </>
           ) : null}
         </TablePanel>
 
         <TablePanel
-          title="Comparable implementations"
-          description="These are useful architectural comparison targets. Performance numbers stay blank until the repository owns a version-pinned, same-workload harness for them."
+          title="Other table libraries"
+          description="What each one gives you, and whether this project has measured it with the same data and the same tasks."
         >
           <Table
             ariaLabel="Comparable React table implementations"
@@ -329,12 +343,44 @@ function BenchmarksPage() {
             rows={comparisonTargets}
           />
           <p className="benchmark-footnote">
-            This avoids mixing vendor demos, different machines, different row models, or feature sets into a misleading leaderboard.
+            <a href="./references/">Run the browser comparison with AG Grid and MUI X</a>. It draws the
+            real grids on your device.
           </p>
         </TablePanel>
       </div>
-    </main>
+    </SiteShell>
   );
+}
+
+function formatDuration(milliseconds: number): string {
+  return milliseconds < 0.01 ? "< 0.01 ms" : `${milliseconds.toFixed(2)} ms`;
+}
+
+function summarizeReport(report: BenchmarkReport): string {
+  const size = Math.max(...report.methodology.sizes);
+  const median = (workload: string) =>
+    report.results.find((result) => result.workload === workload && result.size === size)?.medianMs;
+  const parts = [
+    ["searching", median("global-filter")],
+    ["filtering two columns", median("structured-filter")],
+    ["sorting by three columns", median("multi-column-sort")],
+  ].flatMap(([label, value]) =>
+    typeof value === "number" ? [`${label} took ${value.toFixed(value < 10 ? 1 : 0)} ms`] : [],
+  );
+
+  return `With ${size.toLocaleString("en-US")} rows, ${parts.join(", ")}.`;
+}
+
+function summarizeComparison(results: readonly BrowserComparisonResult[]): string {
+  const largest = results[results.length - 1];
+  const rows = `With ${largest.size.toLocaleString("en-US")} rows`;
+  if (largest.ratio <= 0 || Math.abs(largest.ratio - 1) < 0.1) {
+    return `${rows}, both took about the same time here.`;
+  }
+
+  return largest.ratio > 1
+    ? `${rows}, plain JavaScript was ${largest.ratio.toFixed(1)} times as fast as this package here.`
+    : `${rows}, this package was ${(1 / largest.ratio).toFixed(1)} times as fast as plain JavaScript here.`;
 }
 
 function runQuickComparison(): BrowserComparisonResult[] {

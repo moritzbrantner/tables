@@ -34,6 +34,50 @@ function browserWasmAssets(): Plugin {
   };
 }
 
+const siteUrl = "https://moritzbrantner.github.io/tables/";
+const icon =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317233a'/%3E%3Cg fill='none' stroke='%23f8fafc' stroke-width='2'%3E%3Cpath d='M7 9h18M7 15h18M7 21h18M12 7v18M20 7v18'/%3E%3C/g%3E%3C/svg%3E";
+
+// Every page gets the icon and link-preview tags from its own title and description.
+function pageMetadata(): Plugin {
+  return {
+    name: "tables-page-metadata",
+    transformIndexHtml(html, { path: pagePath }) {
+      const title = /<title>([^<]*)<\/title>/.exec(html)?.[1];
+      const description = /name="description"\s+content="([^"]*)"/.exec(html)?.[1];
+      if (!title || !description) {
+        throw new Error(`${pagePath} needs a title and a description.`);
+      }
+
+      const file = path.basename(pagePath);
+      const url = file === "index.html" ? siteUrl : `${siteUrl}${file}`;
+      const image = `${siteUrl}social-preview.png`;
+      const properties = {
+        "og:type": "website",
+        "og:site_name": "@moritzbrantner/tables",
+        "og:title": title,
+        "og:description": description,
+        "og:url": url,
+        "og:image": image,
+        "og:image:width": "1200",
+        "og:image:height": "630",
+        "og:image:alt": "A table of sales accounts with sorting, filters and selected rows",
+      };
+
+      return [
+        { tag: "link", attrs: { rel: "icon", href: icon }, injectTo: "head" },
+        { tag: "link", attrs: { rel: "canonical", href: url }, injectTo: "head" },
+        ...Object.entries(properties).map(([property, content]) => ({
+          tag: "meta",
+          attrs: { property, content },
+          injectTo: "head" as const,
+        })),
+        { tag: "meta", attrs: { name: "twitter:card", content: "summary_large_image" }, injectTo: "head" },
+      ];
+    },
+  };
+}
+
 export default defineConfig({
   base: process.env.BASE_PATH ?? "/",
   build: {
@@ -51,7 +95,7 @@ export default defineConfig({
       },
     },
   },
-  plugins: [react(), tailwindcss(), browserWasmAssets()],
+  plugins: [react(), tailwindcss(), browserWasmAssets(), pageMetadata()],
   root: examplesDir,
   resolve: {
     alias: [

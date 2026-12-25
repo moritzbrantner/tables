@@ -7,19 +7,27 @@ import {
   applyTableSort,
   createDefaultTableState,
   createTableServerQueryKey,
-  type TableFilter,
   type TableState,
 } from "@moritzbrantner/tables";
 import "../../styles.css";
 import "./styles.css";
 
+import { Button } from "./demo-ui";
 import { pipelineColumns } from "./playground/columns";
 import { createPipelineRows } from "./playground/data";
+import { searchTextColumns } from "./playground/filter-query";
 import type { PipelineRow } from "./playground/model";
+import { SearchControl } from "./playground/search-control";
+import { SiteShell } from "./playground/site-shell";
+import { TablePanel } from "./playground/table-panel";
+import { pinColumn, useNarrow } from "./playground/use-narrow";
 
 const pageSize = 20;
+const pinnedColumns = pinColumn(pipelineColumns, "account");
+const phoneColumns = pinColumn(pipelineColumns, "account", 184);
 
 function ServerWorkflowExample() {
+  const columns = useNarrow() ? phoneColumns : pinnedColumns;
   const sourceRows = useMemo(() => createPipelineRows(240), []);
   const [state, setState] = useState<TableState<PipelineRow>>(() =>
     createDefaultTableState<PipelineRow>(),
@@ -49,94 +57,107 @@ function ServerWorkflowExample() {
   const canGoForward = currentEnd < serverResult.sortedRowCount;
 
   const updateQuery = (query: string) => {
-    const filter: TableFilter<PipelineRow> | null = query.trim() ? { query } : null;
     setOffset(0);
-    setState((current) => ({ ...current, filter }));
+    setState((current) => ({
+      ...current,
+      filter: searchTextColumns(current.filter, query, pipelineColumns),
+    }));
   };
 
   return (
-    <main className="app-shell">
-      <header className="site-header">
-        <a className="site-header__brand" href="./">@moritzbrantner/tables</a>
-        <a href="./">Back to examples</a>
-      </header>
-
-      <section className="hero" data-testid="server-workflow">
-        <p>Server/manual workflow</p>
-        <h1>External query ownership</h1>
+    <SiteShell
+      description={
         <p>
-          The package emits table state and derives a deterministic query key. This example's local
-          adapter stands in for a server; fetching remains outside the table package.
+          For data that stays on a server: the table reports the search, filters and sorting, your
+          code fetches the rows. Here a small local function plays the server and returns 20 rows
+          at a time.
         </p>
-      </section>
-
-      <section className="table-panel">
-        <div className="table-toolbar">
-          <label className="search-control">
-            <span>Search server rows</span>
-            <input
-              aria-label="Search server rows"
-              onChange={(event) => updateQuery(event.currentTarget.value)}
-              placeholder="Account, owner, region..."
+      }
+      page="server"
+      title="Server data"
+    >
+      <div className="content-grid" data-testid="server-workflow">
+        <div className="table-toolbar demo-toolbar">
+          <div className="table-toolbar__search">
+            <SearchControl
+              label="Search server rows"
+              onChange={updateQuery}
+              placeholder="Account, owner, region…"
               value={state.filter?.query ?? ""}
             />
-          </label>
-          <button onClick={() => setRefreshing((current) => !current)} type="button">
+          </div>
+          <Button onClick={() => setRefreshing((current) => !current)}>
             {refreshing ? "Finish refresh" : "Simulate refresh"}
-          </button>
+          </Button>
         </div>
 
-        <p aria-live="polite" data-testid="server-window-status">
-          {refreshing ? "Refreshing while the current server window remains mounted. " : ""}
-          Showing rows {currentStart}–{currentEnd} of {serverResult.sortedRowCount} matching rows
-          ({serverResult.totalRowCount} total source rows).
-        </p>
-        <p>
-          Query key: <code data-testid="server-query-key">{JSON.stringify(queryKey)}</code>
-        </p>
+        <TablePanel title="Sales pipeline">
+          <p aria-live="polite" className="table-status__count" data-testid="server-window-status">
+            {currentEnd > 0
+              ? `Showing rows ${currentStart}–${currentEnd} of ${serverResult.sortedRowCount} matching`
+              : "No rows match"}{" "}
+            ({serverResult.totalRowCount} rows on the server)
+          </p>
 
-        <VirtualTable
-          ariaLabel="Server-driven pipeline table"
-          columnMenu
-          columns={pipelineColumns}
-          filteredRowCount={serverResult.filteredRowCount}
-          height={520}
-          loading={refreshing}
-          loadingState="Refreshing server rows; current rows remain visible"
-          mode="manual"
-          onStateChange={({ state: nextState, type }) => {
-            if (type === "filter" || type === "sort") {
-              setOffset(0);
+          <VirtualTable
+            ariaLabel="Server-driven pipeline table"
+            columnMenu
+            columns={columns}
+            filteredRowCount={serverResult.filteredRowCount}
+            emptyState={
+              <div className="state-message">
+                <p>No rows match this search.</p>
+                <Button
+                  onClick={() => {
+                    setOffset(0);
+                    setState((current) => ({ ...current, filter: null }));
+                  }}
+                >
+                  Clear search and filters
+                </Button>
+              </div>
             }
-            setState(nextState);
-          }}
-          rowIndexOffset={serverResult.rowIndexOffset}
-          rowKey="id"
-          rows={serverResult.rows}
-          showRowIndex
-          sortedRowCount={serverResult.sortedRowCount}
-          state={state}
-          totalRowCount={serverResult.totalRowCount}
-        />
+            height={520}
+            loading={refreshing}
+            loadingState="Refreshing server rows; current rows remain visible"
+            mode="manual"
+            onStateChange={({ state: nextState, type }) => {
+              if (type === "filter" || type === "sort") {
+                setOffset(0);
+              }
+              setState(nextState);
+            }}
+            rowIndexOffset={serverResult.rowIndexOffset}
+            rowKey="id"
+            rows={serverResult.rows}
+            showRowIndex
+            sortedRowCount={serverResult.sortedRowCount}
+            state={state}
+            totalRowCount={serverResult.totalRowCount}
+          />
+  
+          <div className="benchmark-actions">
+            <Button
+              disabled={!canGoBack}
+              onClick={() => setOffset((current) => Math.max(0, current - pageSize))}
+            >
+              Previous 20 rows
+            </Button>
+            <Button disabled={!canGoForward} onClick={() => setOffset((current) => current + pageSize)}>
+              Next 20 rows
+            </Button>
+          </div>
 
-        <div className="table-toolbar">
-          <button
-            disabled={!canGoBack}
-            onClick={() => setOffset((current) => Math.max(0, current - pageSize))}
-            type="button"
-          >
-            Previous window
-          </button>
-          <button
-            disabled={!canGoForward}
-            onClick={() => setOffset((current) => current + pageSize)}
-            type="button"
-          >
-            Next window
-          </button>
-        </div>
-      </section>
-    </main>
+          <details className="details">
+            <summary>What the table asks the server for</summary>
+            <p>
+              This key describes the current request, so equal requests can share one cached answer.
+            </p>
+            <code data-testid="server-query-key">{JSON.stringify(queryKey)}</code>
+          </details>
+        </TablePanel>
+      </div>
+    </SiteShell>
   );
 }
 

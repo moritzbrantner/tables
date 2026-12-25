@@ -5,12 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Server-driven table example with external query ownership for @moritzbrantner/tables."
+      content="A React table whose searching, filtering, sorting and paging happen on a server."
     />
-    <title>@moritzbrantner/tables server workflow</title>
+    <title>Server data · @moritzbrantner/tables</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="page-fallback">
+        <h1>Server data</h1>
+        <p>A React table whose searching, filtering, sorting and paging happen on a server.</p>
+        <noscript><p>The examples need JavaScript, which is turned off in this browser.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/server-main.tsx"></script>
   </body>
 </html>
