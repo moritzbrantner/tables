@@ -16,7 +16,7 @@ Number, currency, date, and other domain formatting still belongs in cell render
 
 ## Semantic CSS variables
 
-The base stylesheet inherits host typography and exposes neutral table variables with usable fallbacks:
+The base stylesheet inherits host typography and exposes neutral table variables. They default to the host's `--border`, `--card`, `--card-foreground`, `--muted`, `--muted-foreground`, `--popover` and `--ring` colors when it defines them, and to usable fixed colors otherwise. Set a variable to override it:
 
 - `--mb-table-border`
 - `--mb-table-cell-border`

@@ -12,7 +12,8 @@ test("keeps roving focus correct across virtualized row boundaries", async ({ pa
   await expect(lastCell).toHaveAttribute("data-grid-row-index", "99999", { timeout: 15_000 });
 
   await page.keyboard.press("Control+Home");
-  await expect(page.locator(':focus[role="gridcell"]')).toHaveAttribute("data-grid-row-index", "0");
+  // The first cell of a row is its row number, which has the row-header role.
+  await expect(page.locator(':focus[data-grid-row-index]')).toHaveAttribute("data-grid-row-index", "0");
 });
 
 test("restores focus to the column-menu trigger after Escape", async ({ page }) => {

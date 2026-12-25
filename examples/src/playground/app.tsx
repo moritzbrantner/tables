@@ -1,31 +1,11 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 
-import {
-  Alert,
-  AlertDescription,
-  DescriptionList,
-  DescriptionListDetail,
-  DescriptionListItem,
-  DescriptionListTerm,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  Label,
-  MetricStrip,
-  ToggleGroup,
-  ToggleGroupItem,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarSpacer,
-  ViewHeader,
-} from "../demo-ui";
-import { SearchField } from "../demo-ui";
 import {
   DataTable,
   VirtualTable,
-  type TableFilter,
+  createDefaultTableState,
+  type TableColumn,
   type TableModel,
-  type TableRowKey,
   type TableState,
 } from "@moritzbrantner/tables";
 import {
@@ -36,446 +16,345 @@ import {
 } from "@moritzbrantner/tables/view-state";
 import "../../../styles.css";
 
-import { auditColumns, customerColumns, pipelineColumns } from "./columns";
 import {
-  createAuditRows,
-  createCustomerRows,
-  createPipelineRows,
-  formatCompact,
-  formatCurrency,
-  formatDate,
-  formatPercent,
-} from "./data";
-import { ExampleNav } from "./example-nav";
+  Button,
+  ToggleGroup,
+  ToggleGroupItem,
+  Toolbar,
+  ToolbarGroup,
+  ToolbarSpacer,
+} from "../demo-ui";
+import { customerColumns, pipelineColumns } from "./columns";
+import { createCustomerRows, createPipelineRows, formatCount } from "./data";
 import { getExamplePage } from "./example-routing";
+import { searchTextColumns } from "./filter-query";
+import { HighlightContext } from "./highlight";
+import type { PipelineRow, TableDensity } from "./model";
+import { SearchControl } from "./search-control";
+import { PipelineDetails, SelectionBar } from "./selection";
+import { REPOSITORY_URL, SiteShell } from "./site-shell";
+import { StatesPage } from "./states-page";
 import { TablePanel } from "./table-panel";
-import type { AuditRow, CustomerRow, PipelineRow, TableDensity } from "./model";
+import { TableStatus, resetQuery } from "./table-status";
+import { pinColumn, useNarrow } from "./use-narrow";
+
+const phoneAccountWidth = 184;
+const pinnedPipelineColumns = pinColumn(pipelineColumns, "account");
+const phonePipelineColumns = pinColumn(pipelineColumns, "account", phoneAccountWidth);
+const pinnedCustomerColumns = pinColumn(customerColumns, "account");
+const phoneCustomerColumns = pinColumn(customerColumns, "account", phoneAccountWidth);
 
 export function App() {
   const page = getExamplePage();
-  const pipelineRows = useMemo(() => createPipelineRows(50000), []);
-  const denseRows = useMemo(() => createPipelineRows(100000), []);
-  const customerRows = useMemo(() => createCustomerRows(25000), []);
-  const auditRows = useMemo(() => createAuditRows(36), []);
-  const initialPipelineTableState = useMemo<Partial<TableState<PipelineRow>>>(() => {
-    if (typeof window === "undefined") {
-      return {};
-    }
 
-    const params = new URLSearchParams(window.location.search);
-    return viewStateToTableState<PipelineRow>(decodeTableViewState(params.get("table")));
-  }, []);
-  const [pipelineFilter, setPipelineFilter] = useState<TableFilter<PipelineRow> | null>(
-    () => initialPipelineTableState.filter ?? null,
-  );
-  const [customerFilter, setCustomerFilter] = useState<TableFilter<CustomerRow> | null>({
-    query: "",
-  });
-  const [density, setDensity] = useState<TableDensity>("comfortable");
-  const [selectedPipelineRowKeys, setSelectedPipelineRowKeys] = useState<readonly TableRowKey[]>(
-    [],
-  );
-  const [selectedAuditRow, setSelectedAuditRow] = useState<AuditRow | null>(auditRows[0] ?? null);
-  const [visibleRows, setVisibleRows] = useState(pipelineRows.length);
-  const pipelineRowsById = useMemo(
-    () => new Map(pipelineRows.map((row) => [row.id, row])),
-    [pipelineRows],
-  );
-  const selectedPipelineRows = useMemo(
-    () =>
-      selectedPipelineRowKeys.flatMap((key) => {
-        const row = pipelineRowsById.get(String(key));
-        return row ? [row] : [];
-      }),
-    [pipelineRowsById, selectedPipelineRowKeys],
-  );
-  const rowHeight = density === "compact" ? 36 : 44;
-  const handleModelChange = useCallback((model: TableModel<PipelineRow>) => {
-    setVisibleRows(model.rows.length);
-  }, []);
-  const persistPipelineState = useCallback((state: TableState<PipelineRow>) => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    const url = new URL(window.location.href);
-    url.searchParams.set("table", encodeTableViewState(tableStateToViewState(state)));
-    window.history.replaceState(window.history.state, "", url);
-  }, []);
-  const handlePipelineFilterChange = useCallback((filter: TableFilter<PipelineRow> | null) => {
-    setPipelineFilter(filter);
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    const url = new URL(window.location.href);
-    const viewState = decodeTableViewState(url.searchParams.get("table"));
-    viewState.filter = filter
-      ? {
-          ...(filter.columnFilters ? { columnFilters: filter.columnFilters } : {}),
-          ...(filter.query !== undefined ? { query: filter.query } : {}),
-          ...(filter.queryColumnIds ? { queryColumnIds: filter.queryColumnIds } : {}),
+  if (page === "dense") {
+    return (
+      <SiteShell
+        description={
+          <p>
+            100,000 rows in the compact density: 36-pixel rows instead of 44. Only the rows on
+            screen are in the page, so scrolling, search and sorting stay fast.
+          </p>
         }
-      : null;
-    url.searchParams.set("table", encodeTableViewState(viewState));
-    window.history.replaceState(window.history.state, "", url);
-  }, []);
-  const heroDataset =
-    page === "wide" ? "Customer accounts" : page === "states" ? "Audit events" : "Pipeline";
-  const heroRows =
-    page === "dense"
-      ? denseRows.length
-      : page === "wide"
-        ? customerRows.length
-        : page === "states"
-          ? auditRows.length
-          : pipelineRows.length;
-  const heroMetrics = useMemo(
-    () => [
-      { id: "rows", label: "Rows", value: formatCompact(heroRows) },
-      { id: "dataset", label: "Dataset", value: heroDataset },
-      { id: "density", label: "Density", value: density },
-      {
-        id: "visible",
-        label: "Visible",
-        value: formatCompact(page === "examples" ? visibleRows : heroRows),
-      },
-    ],
-    [density, heroDataset, heroRows, page, visibleRows],
-  );
+        page="dense"
+        title="Dense data"
+      >
+        <DenseDataPage />
+      </SiteShell>
+    );
+  }
+
+  if (page === "wide") {
+    return (
+      <SiteShell
+        description={
+          <p>
+            25,000 customers with 20 columns each. The account name stays pinned on the left while
+            you scroll sideways; columns off screen are left out of the page, like rows.
+          </p>
+        }
+        page="wide"
+        title="Wide table"
+      >
+        <WideTablePage />
+      </SiteShell>
+    );
+  }
+
+  if (page === "states") {
+    return (
+      <SiteShell
+        description={
+          <p>What a table shows when there is nothing to list, or not yet: six situations to try.</p>
+        }
+        page="states"
+        title="Table states"
+      >
+        <StatesPage />
+      </SiteShell>
+    );
+  }
 
   return (
-    <main className="app-shell">
-      <header className="site-header">
-        <a className="site-header__brand" href="./">
-          @moritzbrantner/tables
-        </a>
-        <ExampleNav page={page} />
-      </header>
-
-      <ViewHeader
-        className="hero"
-        data-testid="examples-hero"
-        description="Virtualized React tables for large operational datasets, typed columns, and explicit data workflows."
-        eyebrow="Examples"
-        title="@moritzbrantner/tables"
-      >
-        <MetricStrip className="hero__metrics" items={heroMetrics} />
-      </ViewHeader>
-
-      <div className="content-grid">
-        {page === "dense" ? (
-          <DenseDataPage
-            denseRows={denseRows}
-            filter={pipelineFilter}
-            setFilter={setPipelineFilter}
-          />
-        ) : page === "wide" ? (
-          <WideTablePage
-            customerRows={customerRows}
-            filter={customerFilter}
-            setFilter={setCustomerFilter}
-          />
-        ) : page === "states" ? (
-          <StatesPage
-            auditRows={auditRows}
-            selectedAuditRow={selectedAuditRow}
-            setSelectedAuditRow={setSelectedAuditRow}
-          />
-        ) : (
-          <OverviewPage
-            density={density}
-            filter={pipelineFilter}
-            initialState={initialPipelineTableState}
-            onDensityChange={setDensity}
-            onModelChange={handleModelChange}
-            onViewStateChange={persistPipelineState}
-            rowHeight={rowHeight}
-            rows={pipelineRows}
-            selectedRowKeys={selectedPipelineRowKeys}
-            selectedRows={selectedPipelineRows}
-            setFilter={handlePipelineFilterChange}
-            setSelectedRowKeys={setSelectedPipelineRowKeys}
-          />
-        )}
-      </div>
-    </main>
+    <SiteShell
+      description={
+        <>
+          <p>
+            React components for tables: a plain one for short results, and a grid that scrolls,
+            searches, filters, sorts and selects within 100,000 rows. Try the grid below; the other
+            pages show one situation each.
+          </p>
+          <p>
+            Not on the npm registry yet.{" "}
+            <a href={`${REPOSITORY_URL}#readme`}>Read how to build and use it</a>.
+          </p>
+        </>
+      }
+      page="examples"
+      title="Tables for React"
+    >
+      <OverviewPage />
+    </SiteShell>
   );
 }
 
-function OverviewPage({
-  density,
-  filter,
-  initialState,
-  onDensityChange,
-  onModelChange,
-  onViewStateChange,
-  rowHeight,
-  rows,
-  selectedRowKeys,
-  selectedRows,
-  setFilter,
-  setSelectedRowKeys,
-}: {
-  density: TableDensity;
-  filter: TableFilter<PipelineRow> | null;
-  initialState: Partial<TableState<PipelineRow>>;
-  onDensityChange: (density: TableDensity) => void;
-  onModelChange: (model: TableModel<PipelineRow>) => void;
-  onViewStateChange: (state: TableState<PipelineRow>) => void;
-  rowHeight: number;
-  rows: PipelineRow[];
-  selectedRowKeys: readonly TableRowKey[];
-  selectedRows: readonly PipelineRow[];
-  setFilter: (filter: TableFilter<PipelineRow> | null) => void;
-  setSelectedRowKeys: (keys: readonly TableRowKey[]) => void;
-}) {
+function readUrlState(): TableState<PipelineRow> {
+  const params = new URLSearchParams(window.location.search);
+  return createDefaultTableState(
+    viewStateToTableState<PipelineRow>(decodeTableViewState(params.get("table"))),
+  );
+}
+
+function writeUrlState(state: TableState<PipelineRow>) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("table", encodeTableViewState(tableStateToViewState(state)));
+  window.history.replaceState(window.history.state, "", url);
+}
+
+function OverviewPage() {
+  const rows = useMemo(() => createPipelineRows(50_000), []);
+  const [state, setState] = useState(readUrlState);
+  const [density, setDensity] = useState<TableDensity>("comfortable");
+  const [matchingRows, setMatchingRows] = useState<readonly PipelineRow[]>(rows);
+  const columns = useNarrow() ? phonePipelineColumns : pinnedPipelineColumns;
+  const rowsById = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
+  const selectedRows = useMemo(
+    () =>
+      state.selection.selectedRowKeys.flatMap((key) => {
+        const row = rowsById.get(String(key));
+        return row ? [row] : [];
+      }),
+    [rowsById, state.selection],
+  );
+  const handleModelChange = useCallback(
+    (model: TableModel<PipelineRow>) => setMatchingRows(model.rows),
+    [],
+  );
+  const changeView = (nextState: TableState<PipelineRow>) => {
+    setState(nextState);
+    writeUrlState(nextState);
+  };
+
   return (
-    <>
-      <Toolbar className="table-toolbar" justify="between">
+    <div className="content-grid">
+      <Toolbar aria-label="Search and density" className="table-toolbar" justify="between">
         <ToolbarGroup className="table-toolbar__search">
           <SearchControl
             label="Search pipeline"
-            onChange={(query) => setFilter(updateFilterQuery(filter, query))}
-            placeholder="Account, owner, region..."
-            value={filter?.query ?? ""}
-          />
+            onChange={(query) =>
+              changeView({ ...state, filter: searchTextColumns(state.filter, query, columns) })
+            }
+            placeholder="Account, owner, region…"
+            value={state.filter?.query ?? ""}
+          >
+            <span className="keyboard-hint">
+              press <kbd>/</kbd>
+            </span>
+          </SearchControl>
         </ToolbarGroup>
         <ToolbarSpacer />
         <ToolbarGroup>
-          <DensityControl onChange={onDensityChange} value={density} />
+          <DensityControl onChange={setDensity} value={density} />
         </ToolbarGroup>
       </Toolbar>
 
       <div className="split-layout">
         <TablePanel
-          title="Pipeline overview"
-          description="A 50,000-row sales pipeline with row indices, table-level column controls, typed filtering, sortable headers, and multi-row selection."
+          title="Sales pipeline"
+          description="Click a heading to sort, Shift-click to add a second sort. The funnel filters a column, the button above the row numbers shows, hides and moves columns, and the edge of a heading resizes it."
         >
-          <VirtualTable
-            ariaLabel="Pipeline overview"
-            columnMenu
-            columnResizing
-            columns={pipelineColumns}
-            height="min(620px, calc(100vh - 270px))"
-            initialState={initialState}
-            onModelChange={onModelChange}
-            onStateChange={({ state, type }) => {
-              if (type === "filter") {
-                setFilter(state.filter);
-              }
-              if (type === "selection") {
-                setSelectedRowKeys(state.selection.selectedRowKeys);
-              } else {
-                onViewStateChange(state);
-              }
-            }}
-            rowHeight={rowHeight}
-            rowKey="id"
-            rows={rows}
-            selectionMode="multiple"
-            showRowIndex
-            state={{ filter, selection: { selectedRowKeys } }}
+          <TableStatus
+            columns={columns}
+            matching={matchingRows.length}
+            onChange={changeView}
+            state={state}
+            total={rows.length}
           />
+          <SelectionBar
+            matchingRows={matchingRows}
+            onSelect={(selectedRowKeys) =>
+              setState((current) => ({ ...current, selection: { selectedRowKeys } }))
+            }
+            selectedRows={selectedRows}
+          />
+          <HighlightContext value={state.filter?.query ?? ""}>
+            <VirtualTable
+              ariaLabel="Pipeline overview"
+              columnMenu
+              columnResizing
+              columns={columns}
+              emptyState={
+                <NoMatches onReset={() => changeView(resetQuery(state))} total={rows.length} />
+              }
+              height="max(340px, min(620px, calc(100vh - 270px)))"
+              onModelChange={handleModelChange}
+              onStateChange={({ state: nextState, type }) => {
+                if (type === "selection") {
+                  setState(nextState);
+                } else {
+                  changeView(nextState);
+                }
+              }}
+              rowHeight={density === "compact" ? 36 : 44}
+              rowKey="id"
+              rows={rows}
+              selectionMode="multiple"
+              showRowIndex
+              state={state}
+            />
+          </HighlightContext>
         </TablePanel>
 
         <TablePanel
           title="Selected rows"
-          description="Click to select. Ctrl/Cmd-click toggles rows; Shift-click selects a range."
+          description="Click a row to select it, Ctrl-click or Cmd-click to add one, Shift-click for a range. On a touch screen, each tap adds or removes a row."
         >
           <PipelineDetails rows={selectedRows} />
         </TablePanel>
       </div>
-    </>
+    </div>
   );
 }
 
-function DenseDataPage({
-  denseRows,
-  filter,
-  setFilter,
-}: {
-  denseRows: PipelineRow[];
-  filter: TableFilter<PipelineRow> | null;
-  setFilter: (filter: TableFilter<PipelineRow> | null) => void;
-}) {
+function DenseDataPage() {
+  const rows = useMemo(() => createPipelineRows(100_000), []);
+  const columns = useNarrow() ? phonePipelineColumns : pinnedPipelineColumns;
+
   return (
-    <>
-      <Toolbar className="table-toolbar" justify="between">
-        <ToolbarGroup className="table-toolbar__search">
-          <SearchControl
-            label="Search dense rows"
-            onChange={(query) => setFilter(updateFilterQuery(filter, query))}
-            placeholder="Account, owner, segment..."
-            value={filter?.query ?? ""}
-          />
-        </ToolbarGroup>
-      </Toolbar>
-      <TablePanel
-        title="Dense operational data"
-        description="A compact 100,000-row table for scanning, filtering, sorting, and multi-row selection."
-      >
+    <SearchableExample columns={columns} label="Search dense rows" rows={rows} title="Sales pipeline">
+      {(tableProps) => (
         <DataTable
+          {...tableProps}
           ariaLabel="Dense pipeline table"
           columnMenu
           columnResizing
-          columns={pipelineColumns}
           density="compact"
-          height="min(680px, calc(100vh - 250px))"
-          onStateChange={({ state }) => setFilter(state.filter)}
+          height="max(340px, min(680px, calc(100vh - 250px)))"
           rowKey="id"
-          rows={denseRows}
           selectionMode="multiple"
-          state={{ filter }}
+          showRowIndex
         />
-      </TablePanel>
-    </>
+      )}
+    </SearchableExample>
   );
 }
 
-function WideTablePage({
-  customerRows,
-  filter,
-  setFilter,
-}: {
-  customerRows: CustomerRow[];
-  filter: TableFilter<CustomerRow> | null;
-  setFilter: (filter: TableFilter<CustomerRow> | null) => void;
-}) {
+function WideTablePage() {
+  const rows = useMemo(() => createCustomerRows(25_000), []);
+  const columns = useNarrow() ? phoneCustomerColumns : pinnedCustomerColumns;
+
   return (
-    <>
-      <Toolbar className="table-toolbar" justify="between">
-        <ToolbarGroup className="table-toolbar__search">
-          <SearchControl
-            label="Search customers"
-            onChange={(query) => setFilter(updateFilterQuery(filter, query))}
-            placeholder="Account, owner, plan..."
-            value={filter?.query ?? ""}
-          />
-        </ToolbarGroup>
-      </Toolbar>
-      <TablePanel
-        title="Wide customer table"
-        description="Customer operations often span many fields; this view keeps horizontal scanning responsive."
-      >
-        <Alert className="table-note">
-          <AlertDescription>
-            Scroll across accounts, usage, revenue, ownership, renewal, and support columns.
-          </AlertDescription>
-        </Alert>
+    <SearchableExample columns={columns} label="Search customers" rows={rows} title="Customers">
+      {(tableProps) => (
         <VirtualTable
+          {...tableProps}
           ariaLabel="Wide customer table"
           columnMenu
           columnResizing
           columnVirtualization
-          columns={customerColumns}
-          height="min(680px, calc(100vh - 290px))"
-          onStateChange={({ state }) => setFilter(state.filter)}
+          height="max(340px, min(680px, calc(100vh - 250px)))"
           rowKey="id"
-          rows={customerRows}
           selectionMode="multiple"
-          state={{ filter }}
+          showRowIndex
         />
-      </TablePanel>
-    </>
+      )}
+    </SearchableExample>
   );
 }
 
-function StatesPage({
-  auditRows,
-  selectedAuditRow,
-  setSelectedAuditRow,
-}: {
-  auditRows: AuditRow[];
-  selectedAuditRow: AuditRow | null;
-  setSelectedAuditRow: (row: AuditRow) => void;
-}) {
-  return (
-    <div className="states-grid">
-      <TablePanel
-        title="Loading"
-        description="The table can keep its structure visible while rows are being refreshed."
-      >
-        <VirtualTable
-          ariaLabel="Loading audit table"
-          columns={auditColumns}
-          height={260}
-          loading
-          loadingState="Loading audit events"
-          rowKey="id"
-          rows={auditRows.slice(0, 8)}
-        />
-      </TablePanel>
+type SearchableTableProps<TRow> = Pick<
+  Parameters<typeof VirtualTable<TRow>>[0],
+  "columns" | "emptyState" | "onModelChange" | "onStateChange" | "rows" | "state"
+>;
 
-      <TablePanel
-        title="Empty"
-        description="Empty states can be supplied by the host application."
-      >
-        <VirtualTable
-          ariaLabel="Empty audit table"
-          columns={auditColumns}
-          emptyState="No audit events match the current filters"
-          height={260}
-          rowKey="id"
-          rows={[]}
-        />
-      </TablePanel>
-
-      <TablePanel
-        title="Row details"
-        description="Clickable rows expose the selected record without changing table internals."
-      >
-        <VirtualTable
-          ariaLabel="Interactive audit table"
-          columns={auditColumns}
-          height={300}
-          onRowClick={setSelectedAuditRow}
-          rowKey="id"
-          rows={auditRows}
-          selectionMode="single"
-        />
-        <AuditDetails row={selectedAuditRow} />
-      </TablePanel>
-    </div>
-  );
-}
-
-function SearchControl({
+/** A search field, the active filters and one table that share their state. */
+function SearchableExample<TRow>({
+  children,
+  columns,
   label,
-  onChange,
-  placeholder,
-  value,
+  rows,
+  title,
 }: {
+  children: (tableProps: SearchableTableProps<TRow>) => ReactNode;
+  columns: readonly TableColumn<TRow>[];
   label: string;
-  onChange: (value: string) => void;
-  placeholder: string;
-  value: string;
+  rows: readonly TRow[];
+  title: string;
 }) {
+  const [state, setState] = useState<TableState<TRow>>(() => createDefaultTableState<TRow>());
+  const [matching, setMatching] = useState(rows.length);
+  const handleModelChange = useCallback(
+    (model: TableModel<TRow>) => setMatching(model.rows.length),
+    [],
+  );
+
   return (
-    <div className="search-control">
-      <Label>{label}</Label>
-      <SearchField
-        inputProps={{ "aria-label": label }}
-        onValueChange={onChange}
-        placeholder={placeholder}
-        value={value}
-      />
+    <div className="content-grid">
+      <div className="table-toolbar__search">
+        <SearchControl
+          label={label}
+          onChange={(query) =>
+            setState((current) => ({
+              ...current,
+              filter: searchTextColumns(current.filter, query, columns),
+            }))
+          }
+          placeholder="Account, owner, region…"
+          value={state.filter?.query ?? ""}
+        />
+      </div>
+      <TablePanel title={title}>
+        <TableStatus
+          columns={columns}
+          matching={matching}
+          onChange={setState}
+          state={state}
+          total={rows.length}
+        />
+        <HighlightContext value={state.filter?.query ?? ""}>
+          {children({
+            columns,
+            emptyState: (
+              <NoMatches onReset={() => setState(resetQuery(state))} total={rows.length} />
+            ),
+            onModelChange: handleModelChange,
+            onStateChange: ({ state: nextState }) => setState(nextState),
+            rows,
+            state,
+          })}
+        </HighlightContext>
+      </TablePanel>
     </div>
   );
 }
 
-function updateFilterQuery<TRow>(
-  filter: TableFilter<TRow> | null,
-  query: string,
-): TableFilter<TRow> | null {
-  if (!query.trim() && !filter?.columnFilters?.length) {
-    return null;
-  }
-
-  return {
-    ...(filter ?? {}),
-    query,
-  };
+function NoMatches({ onReset, total }: { onReset: () => void; total: number }) {
+  return (
+    <div className="state-message">
+      <p>No rows match. {formatCount(total)} rows are hidden by the search or filters above.</p>
+      <Button onClick={onReset}>Reset all</Button>
+    </div>
+  );
 }
 
 function DensityControl({
@@ -487,125 +366,19 @@ function DensityControl({
 }) {
   return (
     <ToggleGroup
-      aria-label="Table density"
+      aria-label="Row height"
       className="density-control"
       onValueChange={(nextValue) => {
         if (nextValue) {
           onChange(nextValue as TableDensity);
         }
       }}
+      role="group"
       type="single"
       value={value}
-      variant="outline"
     >
-      {(["comfortable", "compact"] satisfies TableDensity[]).map((density) => (
-        <ToggleGroupItem key={density} value={density}>
-          {density}
-        </ToggleGroupItem>
-      ))}
+      <ToggleGroupItem value="comfortable">Comfortable</ToggleGroupItem>
+      <ToggleGroupItem value="compact">Compact</ToggleGroupItem>
     </ToggleGroup>
-  );
-}
-
-function PipelineDetails({ rows }: { rows: readonly PipelineRow[] }) {
-  if (rows.length === 0) {
-    return <EmptyCard>No rows selected.</EmptyCard>;
-  }
-
-  const selectionLabel = `${rows.length.toLocaleString("en-US")} ${rows.length === 1 ? "row" : "rows"} selected`;
-  const row = rows.length === 1 ? rows[0] : null;
-
-  if (row) {
-    return (
-      <div className="selection-details">
-        <p aria-live="polite" className="selection-count">
-          {selectionLabel}
-        </p>
-        <DescriptionList className="detail-list">
-          <Detail label="Account" value={row.account} />
-          <Detail label="Owner" value={row.owner} />
-          <Detail label="Stage" value={row.stage} />
-          <Detail label="Amount" value={formatCurrency(row.amount)} />
-          <Detail label="Probability" value={formatPercent(row.probability)} />
-          <Detail label="Renewal" value={formatDate(row.renewalDate)} />
-        </DescriptionList>
-      </div>
-    );
-  }
-
-  const totalAmount = rows.reduce((sum, selectedRow) => sum + selectedRow.amount, 0);
-  const averageProbability =
-    rows.reduce((sum, selectedRow) => sum + selectedRow.probability, 0) / rows.length;
-  const visibleSelectedRows = rows.slice(0, 20);
-
-  return (
-    <div className="selection-details">
-      <p aria-live="polite" className="selection-count">
-        {selectionLabel}
-      </p>
-      <DescriptionList className="detail-list selection-summary">
-        <Detail label="Total amount" value={formatCurrency(totalAmount)} />
-        <Detail label="Average probability" value={formatPercent(averageProbability)} />
-      </DescriptionList>
-      <ul aria-label="Selected pipeline rows" className="selected-row-list">
-        {visibleSelectedRows.map((selectedRow) => (
-          <li className="selected-row-item" key={selectedRow.id}>
-            <strong>{selectedRow.account}</strong>
-            <span>
-              {selectedRow.owner} · {selectedRow.stage}
-            </span>
-            <span>
-              {formatCurrency(selectedRow.amount)} · {formatPercent(selectedRow.probability)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {rows.length > visibleSelectedRows.length ? (
-        <p className="selection-overflow">
-          Showing the first {visibleSelectedRows.length.toLocaleString("en-US")} selected rows.
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function AuditDetails({ row }: { row: AuditRow | null }) {
-  if (!row) {
-    return <EmptyCard className="detail-list--inline">No audit row selected.</EmptyCard>;
-  }
-
-  return (
-    <DescriptionList className="detail-list detail-list--inline">
-      <Detail label="Resource" value={row.resource} />
-      <Detail label="Actor" value={row.actor} />
-      <Detail label="Action" value={row.action} />
-      <Detail label="Status" value={row.status} />
-      <Detail label="Occurred" value={formatDate(row.occurredAt)} />
-    </DescriptionList>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <DescriptionListItem>
-      <DescriptionListTerm>{label}</DescriptionListTerm>
-      <DescriptionListDetail>{value}</DescriptionListDetail>
-    </DescriptionListItem>
-  );
-}
-
-function EmptyCard({
-  children,
-  className,
-}: {
-  children: string;
-  className?: string;
-}) {
-  return (
-    <Empty className={className}>
-      <EmptyHeader>
-        <EmptyDescription>{children}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
   );
 }

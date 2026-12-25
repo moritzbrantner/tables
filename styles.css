@@ -1,19 +1,20 @@
+/* Colors follow the host's shadcn-style tokens when it has them. They must be complete colors. */
 .mb-table {
-  --mb-table-border: #d7dee8;
-  --mb-table-cell-border: #edf1f6;
-  --mb-table-header-bg: #f7f9fc;
-  --mb-table-row-bg: #ffffff;
-  --mb-table-row-alt-bg: #fbfcfe;
-  --mb-table-row-hover-bg: #edf6f5;
-  --mb-table-row-selected-bg: #dff1ef;
-  --mb-table-interactive-bg: #edf6f5;
-  --mb-table-menu-bg: #ffffff;
-  --mb-table-overlay-bg: rgb(255 255 255 / 84%);
-  --mb-table-focus: #52a8a0;
-  --mb-table-focus-ring: rgb(82 168 160 / 20%);
+  --mb-table-border: var(--border, #d7dee8);
+  --mb-table-cell-border: var(--border, #edf1f6);
+  --mb-table-row-bg: var(--card, #ffffff);
+  --mb-table-header-bg: var(--muted, #f7f9fc);
+  --mb-table-focus: var(--ring, #2b7f77);
+  --mb-table-row-alt-bg: color-mix(in srgb, var(--muted, #f5f8fb) 40%, var(--mb-table-row-bg));
+  --mb-table-row-hover-bg: color-mix(in srgb, var(--mb-table-focus) 9%, var(--mb-table-row-bg));
+  --mb-table-row-selected-bg: color-mix(in srgb, var(--mb-table-focus) 17%, var(--mb-table-row-bg));
+  --mb-table-interactive-bg: color-mix(in srgb, var(--mb-table-focus) 9%, var(--mb-table-row-bg));
+  --mb-table-menu-bg: var(--popover, var(--mb-table-row-bg));
+  --mb-table-overlay-bg: color-mix(in srgb, var(--mb-table-row-bg) 84%, transparent);
+  --mb-table-focus-ring: color-mix(in srgb, var(--mb-table-focus) 24%, transparent);
   --mb-table-shadow: 0 14px 34px rgb(23 32 51 / 18%);
-  --mb-table-text: #172033;
-  --mb-table-muted: #697386;
+  --mb-table-text: var(--card-foreground, #172033);
+  --mb-table-muted: var(--muted-foreground, #5f697b);
   background: var(--mb-table-row-bg);
   border: 1px solid var(--mb-table-border);
   border-radius: 8px;
@@ -31,6 +32,25 @@
   overscroll-behavior-inline: contain;
   overflow: auto;
   width: 100%;
+}
+
+/* Fades the edge while columns are hidden past it, so sideways scrolling is visible. */
+.mb-table::after {
+  background: linear-gradient(to left, color-mix(in srgb, var(--mb-table-text) 22%, transparent), transparent);
+  bottom: 0;
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  right: var(--mb-table-overflow-inset, 0);
+  top: 0;
+  transition: opacity 120ms ease;
+  width: 16px;
+  z-index: 2;
+}
+
+.mb-table[data-overflow-end]::after {
+  opacity: 1;
 }
 
 .mb-table__surface {
@@ -80,6 +100,17 @@
   font-size: 14px;
 }
 
+/* An ellipsis only works on a block: in a flex cell, long text is cut mid-letter. */
+.mb-table__cell--text {
+  display: block;
+  line-height: calc(var(--mb-table-row-height) - 1px);
+}
+
+.mb-table__cell:focus-visible {
+  outline: 2px solid var(--mb-table-focus);
+  outline-offset: -2px;
+}
+
 .mb-table__header-cell--center,
 .mb-table__cell--center {
   justify-content: center;
@@ -88,11 +119,19 @@
 
 .mb-table__header-cell--end,
 .mb-table__cell--end {
+  font-variant-numeric: tabular-nums;
   justify-content: flex-end;
   text-align: right;
 }
 
+/* Row lines behind the rendered rows, so a fast scroll never shows an empty area. */
 .mb-table__body {
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(100% - 1px),
+    var(--mb-table-cell-border) calc(100% - 1px)
+  );
+  background-size: 100% var(--mb-table-row-height);
   position: relative;
 }
 
@@ -110,21 +149,20 @@
   height: var(--mb-table-row-height);
 }
 
-.mb-table--striped .mb-table__row:nth-child(even) {
+.mb-table--striped .mb-table__row--alt {
   background: var(--mb-table-row-alt-bg);
 }
 
-.mb-table__row--selected,
-.mb-table--striped .mb-table__row:nth-child(even).mb-table__row--selected {
-  background: var(--mb-table-row-selected-bg);
+.mb-table__row:hover,
+.mb-table--striped .mb-table__row--alt:hover {
+  background: var(--mb-table-row-hover-bg);
 }
 
-.mb-table__row:hover,
-.mb-table__row:focus,
-.mb-table--striped .mb-table__row:nth-child(even):hover,
-.mb-table--striped .mb-table__row:nth-child(even):focus {
-  background: var(--mb-table-row-hover-bg);
-  outline: none;
+/* After hover: pointing at a selected row must not make it look unselected. */
+.mb-table__row--selected,
+.mb-table__row--selected:hover,
+.mb-table--striped .mb-table__row--alt.mb-table__row--selected {
+  background: var(--mb-table-row-selected-bg);
 }
 
 .mb-table__row--selectable {
@@ -149,11 +187,39 @@
   width: 24px;
 }
 
+/* The whole heading sorts, not only the arrows. */
+.mb-table__sort-button::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+.mb-table__header-label :is(a, button, input, select, textarea, label) {
+  position: relative;
+  z-index: 1;
+}
+
 .mb-table__sort-button:hover,
 .mb-table__sort-button:focus-visible {
   background: var(--mb-table-interactive-bg);
   color: var(--mb-table-text);
-  outline: none;
+}
+
+.mb-table__sort-button:focus-visible,
+.mb-table__column-menu-trigger:focus-visible,
+.mb-table__column-menu-button:focus-visible,
+.mb-table__table-menu-move:focus-visible {
+  outline: 2px solid var(--mb-table-focus);
+  outline-offset: -2px;
+}
+
+/* A sorted column shows it at a glance, among arrows that only offer sorting. */
+.mb-table__header-cell[aria-sort="ascending"],
+.mb-table__header-cell[aria-sort="descending"],
+.mb-table__header-cell[aria-sort="other"],
+.mb-table__header-cell:is([aria-sort="ascending"], [aria-sort="descending"], [aria-sort="other"])
+  .mb-table__sort-indicator {
+  color: var(--mb-table-text);
 }
 
 .mb-table__header-label {
@@ -182,9 +248,13 @@
 }
 
 .mb-table__index-menu-trigger {
+  align-items: center;
   appearance: none;
   background: transparent;
   border: 0;
+  color: var(--mb-table-muted);
+  display: flex;
+  justify-content: center;
   cursor: pointer;
   height: 100%;
   padding: 0;
@@ -194,8 +264,12 @@
 .mb-table__index-menu-trigger:hover,
 .mb-table__index-menu-trigger:focus-visible {
   background: var(--mb-table-interactive-bg);
-  outline: 1px solid var(--mb-table-focus);
-  outline-offset: -1px;
+  color: var(--mb-table-text);
+}
+
+.mb-table__index-menu-trigger:focus-visible {
+  outline: 2px solid var(--mb-table-focus);
+  outline-offset: -2px;
 }
 
 .mb-table__sort-indicator {
@@ -231,15 +305,21 @@
   justify-content: center;
   margin-right: -4px;
   padding: 0;
+  position: relative;
   width: 24px;
+  z-index: 1;
 }
 
 .mb-table__column-menu-trigger:hover,
 .mb-table__column-menu-trigger:focus-visible,
-.mb-table__column-menu-trigger--open {
+.mb-table__column-menu-trigger--open,
+.mb-table__header-cell--filtered .mb-table__column-menu-trigger {
   background: var(--mb-table-interactive-bg);
   color: var(--mb-table-text);
-  outline: none;
+}
+
+.mb-table__header-cell--filtered .mb-table__column-menu-trigger {
+  color: var(--mb-table-focus);
 }
 
 .mb-table__resize-handle {
@@ -344,7 +424,6 @@
 .mb-table__column-menu-button:hover:not(:disabled),
 .mb-table__column-menu-button:focus-visible {
   background: var(--mb-table-interactive-bg);
-  outline: none;
 }
 
 .mb-table__column-menu-button:disabled {
@@ -424,7 +503,6 @@
 .mb-table__table-menu-move:focus-visible {
   background: var(--mb-table-menu-bg);
   color: var(--mb-table-text);
-  outline: none;
 }
 
 .mb-table__table-menu-move:disabled {
@@ -475,6 +553,11 @@
   grid-template-columns: 1fr 1fr;
 }
 
+.mb-table__column-menu-actions .mb-table__column-menu-button {
+  border: 1px solid var(--mb-table-border);
+  justify-content: center;
+}
+
 .mb-table__spacer {
   pointer-events: none;
 }
@@ -492,11 +575,20 @@
 }
 
 @media (pointer: coarse) {
-  .mb-table__sort-button,
   .mb-table__column-menu-trigger,
   .mb-table__table-menu-move {
     min-height: 44px;
     min-width: 44px;
+  }
+
+  /* The heading itself is the sort target, so its arrows leave the room to the label. */
+  .mb-table__sort-button {
+    width: 16px;
+  }
+
+  .mb-table__column-menu-trigger {
+    margin-left: -10px;
+    margin-right: -12px;
   }
 
   .mb-table__resize-handle {
@@ -512,8 +604,27 @@
   }
 }
 
+/* Keep the width in step with isColumnMenuSheet() in src/column-menu.tsx. */
 @media (max-width: 480px) {
   .mb-table__column-menu {
-    width: min(320px, calc(100vw - 24px));
+    border-radius: 12px 12px 0 0;
+    border-width: 1px 0 0;
+    inset: auto 0 0 !important;
+    max-height: 75dvh;
+    max-width: none;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+    width: 100%;
+  }
+
+  /* 16px keeps iOS from zooming the page when a filter field gets focus. */
+  .mb-table__column-menu-field input,
+  .mb-table__column-menu-field select {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-table::after {
+    transition: none;
   }
 }

@@ -34,7 +34,7 @@ async function assertVisibleState(page: Page, state: JourneySnapshot) {
   }
   if (state.matches("empty")) {
     await expect(grid.getByRole("gridcell")).toHaveCount(0);
-    await expect(page.getByText("No rows", { exact: true })).toBeVisible();
+    await expect(page.getByText("No rows match. 50,000 rows are hidden by the search or filters above.", { exact: true })).toBeVisible();
     expect(state.can({ type: "SELECT" })).toBe(false);
   } else {
     const row = grid.getByRole("row").nth(1);

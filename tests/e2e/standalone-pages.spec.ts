@@ -14,10 +14,11 @@ test("uses standalone Pages styling without legacy theme variables", async ({ pa
       }
     });
 
-    return styles.filter((rule) =>
-      ["--background", "--foreground", "--popover", "--card", "--ui-"].some((token) =>
-        rule.includes(token),
-      ),
+    // A token with a fallback resolves on a page that does not define it.
+    return styles.filter(
+      (rule) =>
+        rule.includes("--ui-") ||
+        /var\(--(background|foreground|popover|card|border|muted|ring)[\w-]*\)/.test(rule),
     );
   });
 

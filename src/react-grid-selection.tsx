@@ -86,7 +86,9 @@ export function useRowSelection<TRow>({
 
   const handleRowClick = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>, row: TRow, rowIndex: number, key: TableRowKey) => {
-      updateSelectionForRow(row, rowIndex, key, event);
+      // A finger has no Ctrl key, so a tap adds or removes one row in multiple mode.
+      const isTouch = (event.nativeEvent as Partial<PointerEvent>).pointerType === "touch";
+      updateSelectionForRow(row, rowIndex, key, isTouch ? { ctrlKey: true } : event);
       onRowClick?.(row, rowIndex);
     },
     [onRowClick, updateSelectionForRow],

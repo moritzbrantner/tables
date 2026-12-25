@@ -61,7 +61,7 @@ export function ResultsTable({ rows }: { rows: Measurement[] }) {
 }
 ```
 
-The semantic table accepts host classes, per-column classes, row classes, CSS widths, density presets, an optional caption, and an optional empty state. Its default stylesheet uses `--mb-table-*` custom properties and inherits host typography, so applications can theme it without a design-system dependency. Those properties default to the host's `--border`, `--muted`, `--muted-foreground`, `--card` and `--card-foreground` colors when they exist, so the table also follows a dark theme.
+The semantic table accepts host classes, per-column classes, row classes, CSS widths, density presets, an optional caption, and an optional empty state. Its default stylesheet uses `--mb-table-*` custom properties and inherits host typography, so applications can theme it without a design-system dependency. Those properties default to the host's `--border`, `--muted`, `--muted-foreground`, `--card` and `--card-foreground` colors when they exist, so the table also follows a dark theme. The virtual table in `styles.css` uses the same tokens, plus `--ring` for focus, hover and selection and `--popover` for menus.
 
 ## Virtual table
 
@@ -205,11 +205,11 @@ const columns: TableColumn<Order>[] = [
 />;
 ```
 
-Selection lives in `state.selection.selectedRowKeys`. Column widths live in `state.columnSizing`. Resizing clamps to `column.minWidth ?? 72` and `column.maxWidth ?? 640`.
+Selection lives in `state.selection.selectedRowKeys`. Column widths live in `state.columnSizing`. In `multiple` mode a click replaces the selection, Ctrl/Cmd-click toggles a row and Shift-click selects a range; a tap on a touch screen toggles the row. Resizing clamps to `column.minWidth ?? 72` and `column.maxWidth ?? 640`.
 
 ## Row Index and Table Options
 
-Pass `showRowIndex` to add a sticky, one-based row index on the left. The index header is visually empty and acts as the table-level options trigger. Its menu can show or hide columns, move them up or down, show all columns, and reset column order.
+Pass `showRowIndex` to add a sticky, one-based row index on the left. The index header shows a columns icon and acts as the table-level options trigger. Its menu can show or hide columns, move them up or down, show all columns, and reset column order.
 
 ```tsx
 <VirtualTable
@@ -224,7 +224,7 @@ Column visibility lives in `state.columnVisibility`, where `false` hides a colum
 
 ## Column Menus
 
-Pass `columnMenu` to enable typed filtering. Sorting stays on the dedicated caret button for each sortable column. By default, filter menus open from a visible header button, right-click, or Shift+F10.
+Pass `columnMenu` to enable typed filtering. Sorting stays on the dedicated caret button for each sortable column. Clicking anywhere on a sortable heading sorts it. By default, filter menus open from the funnel button in the heading, right-click, or Shift+F10. On screens up to 480 pixels wide, menus open as a sheet at the bottom edge.
 
 ```tsx
 <VirtualTable

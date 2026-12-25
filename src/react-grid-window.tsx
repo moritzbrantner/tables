@@ -142,6 +142,36 @@ export function useGridWindow({
     [getColumnRange, scrollOffset.left],
   );
 
+  // Marks the host while columns are hidden past the right edge, so CSS can show it.
+  // Written straight to the DOM: scrolling must not cause a render.
+  const contentWidth = stickyLeftWidth + centerColumnWidth + stickyRightWidth;
+  const updateOverflowHint = useCallback(
+    (scrollLeft: number) => {
+      const host = scrollRef.current?.parentElement;
+      const hidden = viewport.width > 0 && scrollLeft + viewport.width < contentWidth - 1;
+
+      if (host && host.hasAttribute("data-overflow-end") !== hidden) {
+        host.toggleAttribute("data-overflow-end", hidden);
+      }
+    },
+    [contentWidth, scrollRef, viewport.width],
+  );
+
+  useLayoutEffect(() => {
+    const element = scrollRef.current;
+
+    if (!element) {
+      return;
+    }
+
+    const scrollbarWidth = Math.max(0, element.offsetWidth - element.clientWidth);
+    element.parentElement?.style.setProperty(
+      "--mb-table-overflow-inset",
+      `${stickyRightWidth + scrollbarWidth}px`,
+    );
+    updateOverflowHint(element.scrollLeft);
+  }, [scrollRef, stickyRightWidth, updateOverflowHint, viewport.height]);
+
   const handleScroll = useCallback(() => {
     const element = scrollRef.current;
 
@@ -152,6 +182,7 @@ export function useGridWindow({
     const next = { left: element.scrollLeft, top: element.scrollTop };
 
     scrollOffsetRef.current = next;
+    updateOverflowHint(next.left);
     if (
       !isSameRange(getRowRange(next.top), rowRange) ||
       !isSameRange(getColumnRange(next.left), columnRange)
@@ -159,7 +190,7 @@ export function useGridWindow({
       requestWindowRender();
     }
     onScroll();
-  }, [columnRange, getColumnRange, getRowRange, onScroll, rowRange, scrollRef]);
+  }, [columnRange, getColumnRange, getRowRange, onScroll, rowRange, scrollRef, updateOverflowHint]);
 
   const scrollTo = useCallback((next: ScrollOffset) => {
     const element = scrollRef.current;

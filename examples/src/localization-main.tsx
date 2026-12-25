@@ -7,6 +7,8 @@ import {
   type TableMessageOverrides,
 } from "@moritzbrantner/tables";
 import "../../styles.css";
+import { Button } from "./demo-ui";
+import { SiteShell } from "./playground/site-shell";
 import "./styles.css";
 
 type Language = "de" | "en" | "es";
@@ -155,7 +157,9 @@ const messages: Record<Language, TableMessageOverrides | undefined> = {
 
 function LocalizationExample() {
   const [language, setLanguage] = useState<Language>("en");
-  const [theme, setTheme] = useState<Theme>("light");
+  const [theme, setTheme] = useState<Theme>(() =>
+    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+  );
   const [narrow, setNarrow] = useState(false);
 
   useEffect(() => {
@@ -167,21 +171,17 @@ function LocalizationExample() {
   }, [language, theme]);
 
   return (
-    <main className="app-shell">
-      <header className="site-header">
-        <a className="site-header__brand" href="./">@moritzbrantner/tables</a>
-        <a href="./">Back to examples</a>
-      </header>
-
-      <section className="hero">
-        <p>Localization, semantic themes, and touch</p>
-        <h1>Host-owned presentation</h1>
+    <SiteShell
+      description={
         <p>
-          Table mechanics remain neutral while applications inject table-owned copy, locale-aware
-          client comparison, semantic theme variables, and narrow-layout containment.
+          The menus, buttons and screen-reader labels of the table in three languages, sorting by
+          each language&apos;s rules, and the colors of a light or dark page. Column names and rows
+          come from your application, so they stay as they are.
         </p>
-      </section>
-
+      }
+      page="localization"
+      title="Languages and themes"
+    >
       <section className="content-grid">
         <div className="localization-controls" data-testid="localization-controls">
           <label className="search-control">
@@ -209,9 +209,9 @@ function LocalizationExample() {
               <option value="dark">Dark</option>
             </select>
           </label>
-          <button className="demo-button" onClick={() => setNarrow((value) => !value)} type="button">
+          <Button onClick={() => setNarrow((value) => !value)}>
             {narrow ? "Use full width" : "Use narrow width"}
-          </button>
+          </Button>
         </div>
 
         <div
@@ -233,7 +233,7 @@ function LocalizationExample() {
           />
         </div>
       </section>
-    </main>
+    </SiteShell>
   );
 }
 

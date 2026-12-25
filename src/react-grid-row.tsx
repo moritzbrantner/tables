@@ -72,11 +72,20 @@ export function GridRow<TRow>({
     sticky: "left" | "right" | null,
   ) => {
     const value = getColumnValue(entry.column, row, rowIndex);
+    const content = entry.column.cell
+      ? entry.column.cell({ columnId: entry.column.id, row, rowIndex, value })
+      : renderCellValue(value);
+    const isText = typeof content === "string" || typeof content === "number";
 
     return (
       <div
         aria-colindex={entry.originalIndex + (showRowIndex ? 2 : 1)}
-        className={cellClassName("mb-table__cell", entry.column, { sticky })}
+        className={[
+          cellClassName("mb-table__cell", entry.column, { sticky }),
+          isText ? "mb-table__cell--text" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         data-grid-column-index={columnIndex}
         data-grid-row-index={rowIndex}
         key={entry.column.id}
@@ -92,11 +101,9 @@ export function GridRow<TRow>({
             ? 0
             : -1
         }
-        title={typeof value === "string" ? value : undefined}
+        title={getCellTitle(content, value)}
       >
-        {entry.column.cell
-          ? entry.column.cell({ columnId: entry.column.id, row, rowIndex, value })
-          : renderCellValue(value)}
+        {content}
       </div>
     );
   };
@@ -107,6 +114,8 @@ export function GridRow<TRow>({
       aria-selected={selectionEnabled ? selected : undefined}
       className={[
         "mb-table__row",
+        // Parity follows the row itself: DOM order shifts whenever the window scrolls.
+        rowIndex % 2 === 1 ? "mb-table__row--alt" : "",
         selected ? "mb-table__row--selected" : "",
         selectable ? "mb-table__row--selectable" : "",
       ]
@@ -149,6 +158,15 @@ export function GridRow<TRow>({
       )}
     </div>
   );
+}
+
+/** The full text of a cell, so a narrow column can still be read on hover. */
+function getCellTitle(content: unknown, value: unknown) {
+  if (typeof content === "string" && content) {
+    return content;
+  }
+
+  return typeof value === "string" ? value : undefined;
 }
 
 function renderCellValue(value: unknown) {

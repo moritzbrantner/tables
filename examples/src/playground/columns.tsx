@@ -7,9 +7,9 @@ import {
   billingCycles,
   countries,
   customerSuccess,
+  formatCount,
   formatCurrency,
   formatDate,
-  formatPercent,
   healthValues,
   owners,
   plans,
@@ -19,12 +19,26 @@ import {
   stages,
   statuses,
 } from "./data";
+import { Highlight } from "./highlight";
 import type { AuditRow, CustomerRow, PipelineRow } from "./model";
 
+function renderText({ value }: { value: unknown }) {
+  return <Highlight text={String(value ?? "")} />;
+}
+
 export const pipelineColumns: TableColumn<PipelineRow>[] = [
-  { accessor: "id", header: "ID", id: "id", sortable: true, type: "string", width: 116 },
+  {
+    accessor: "id",
+    cell: renderText,
+    header: "ID",
+    id: "id",
+    sortable: true,
+    type: "string",
+    width: 116,
+  },
   {
     accessor: "account",
+    cell: renderText,
     header: "Account",
     id: "account",
     sortable: true,
@@ -33,6 +47,7 @@ export const pipelineColumns: TableColumn<PipelineRow>[] = [
   },
   {
     accessor: "owner",
+    cell: renderText,
     filterOptions: owners,
     header: "Owner",
     id: "owner",
@@ -42,6 +57,7 @@ export const pipelineColumns: TableColumn<PipelineRow>[] = [
   },
   {
     accessor: "region",
+    cell: renderText,
     filterOptions: regions,
     header: "Region",
     id: "region",
@@ -51,6 +67,7 @@ export const pipelineColumns: TableColumn<PipelineRow>[] = [
   },
   {
     accessor: "segment",
+    cell: renderText,
     filterOptions: segments,
     header: "Segment",
     id: "segment",
@@ -60,6 +77,7 @@ export const pipelineColumns: TableColumn<PipelineRow>[] = [
   },
   {
     accessor: "stage",
+    cell: renderText,
     filterOptions: stages,
     header: "Stage",
     id: "stage",
@@ -78,14 +96,15 @@ export const pipelineColumns: TableColumn<PipelineRow>[] = [
     width: 144,
   },
   {
-    accessor: "probability",
+    // Whole percent, so a filter value means what the cell shows.
+    accessor: (row) => Math.round(row.probability * 100),
     align: "end",
-    cell: ({ value }) => formatPercent(Number(value)),
+    cell: ({ value }) => `${Number(value)}%`,
     header: "Probability",
     id: "probability",
     sortable: true,
     type: "number",
-    width: 136,
+    width: 164,
   },
   {
     accessor: "health",
@@ -120,9 +139,18 @@ export const pipelineColumns: TableColumn<PipelineRow>[] = [
 ];
 
 export const customerColumns: TableColumn<CustomerRow>[] = [
-  { accessor: "id", header: "ID", id: "id", sortable: true, type: "string", width: 112 },
+  {
+    accessor: "id",
+    cell: renderText,
+    header: "ID",
+    id: "id",
+    sortable: true,
+    type: "string",
+    width: 112,
+  },
   {
     accessor: "account",
+    cell: renderText,
     header: "Account",
     id: "account",
     sortable: true,
@@ -141,6 +169,7 @@ export const customerColumns: TableColumn<CustomerRow>[] = [
   },
   {
     accessor: "plan",
+    cell: renderText,
     filterOptions: plans,
     header: "Plan",
     id: "plan",
@@ -150,6 +179,7 @@ export const customerColumns: TableColumn<CustomerRow>[] = [
   },
   {
     accessor: "segment",
+    cell: renderText,
     filterOptions: segments,
     header: "Segment",
     id: "segment",
@@ -159,6 +189,7 @@ export const customerColumns: TableColumn<CustomerRow>[] = [
   },
   {
     accessor: "region",
+    cell: renderText,
     filterOptions: regions,
     header: "Region",
     id: "region",
@@ -168,6 +199,7 @@ export const customerColumns: TableColumn<CustomerRow>[] = [
   },
   {
     accessor: "country",
+    cell: renderText,
     filterOptions: countries,
     header: "Country",
     id: "country",
@@ -177,6 +209,7 @@ export const customerColumns: TableColumn<CustomerRow>[] = [
   },
   {
     accessor: "owner",
+    cell: renderText,
     filterOptions: owners,
     header: "Owner",
     id: "owner",
@@ -186,22 +219,23 @@ export const customerColumns: TableColumn<CustomerRow>[] = [
   },
   {
     accessor: "csm",
+    cell: renderText,
     filterOptions: customerSuccess,
-    header: "CSM",
+    header: "Success manager",
     id: "csm",
     sortable: true,
     type: "string",
-    width: 136,
+    width: 188,
   },
   {
     accessor: "arr",
     align: "end",
     cell: ({ value }) => formatCurrency(Number(value)),
-    header: "ARR",
+    header: "Yearly revenue",
     id: "arr",
     sortable: true,
     type: "number",
-    width: 132,
+    width: 176,
   },
   {
     accessor: "contractValue",
@@ -216,6 +250,7 @@ export const customerColumns: TableColumn<CustomerRow>[] = [
   {
     accessor: "seats",
     align: "end",
+    cell: ({ value }) => formatCount(Number(value)),
     header: "Seats",
     id: "seats",
     sortable: true,
@@ -225,6 +260,7 @@ export const customerColumns: TableColumn<CustomerRow>[] = [
   {
     accessor: "activeUsers",
     align: "end",
+    cell: ({ value }) => formatCount(Number(value)),
     header: "Active users",
     id: "activeUsers",
     sortable: true,
@@ -232,9 +268,10 @@ export const customerColumns: TableColumn<CustomerRow>[] = [
     width: 136,
   },
   {
-    accessor: "usage",
+    // Whole percent, so a filter value means what the cell shows.
+    accessor: (row) => Math.round(row.usage * 100),
     align: "end",
-    cell: ({ value }) => formatPercent(Number(value)),
+    cell: ({ value }) => `${Number(value)}%`,
     header: "Usage",
     id: "usage",
     sortable: true,
@@ -262,6 +299,7 @@ export const customerColumns: TableColumn<CustomerRow>[] = [
   },
   {
     accessor: "billingCycle",
+    cell: renderText,
     filterOptions: billingCycles,
     header: "Billing",
     id: "billingCycle",
@@ -271,6 +309,7 @@ export const customerColumns: TableColumn<CustomerRow>[] = [
   },
   {
     accessor: "productFit",
+    cell: renderText,
     filterOptions: productFitValues,
     header: "Fit",
     id: "productFit",
@@ -301,9 +340,18 @@ export const customerColumns: TableColumn<CustomerRow>[] = [
 ];
 
 export const auditColumns: TableColumn<AuditRow>[] = [
-  { accessor: "id", header: "ID", id: "id", sortable: true, type: "string", width: 112 },
+  {
+    accessor: "id",
+    cell: renderText,
+    header: "ID",
+    id: "id",
+    sortable: true,
+    type: "string",
+    width: 112,
+  },
   {
     accessor: "resource",
+    cell: renderText,
     header: "Resource",
     id: "resource",
     sortable: true,
@@ -312,6 +360,7 @@ export const auditColumns: TableColumn<AuditRow>[] = [
   },
   {
     accessor: "actor",
+    cell: renderText,
     filterOptions: owners,
     header: "Actor",
     id: "actor",
@@ -321,6 +370,7 @@ export const auditColumns: TableColumn<AuditRow>[] = [
   },
   {
     accessor: "action",
+    cell: renderText,
     filterOptions: auditActions,
     header: "Action",
     id: "action",
@@ -351,7 +401,11 @@ export const auditColumns: TableColumn<AuditRow>[] = [
 ];
 
 function StatusBadge({ value }: { value: string }) {
-  return <Badge variant={getStatusVariant(value)}>{value}</Badge>;
+  return (
+    <Badge variant={getStatusVariant(value)}>
+      <Highlight text={value} />
+    </Badge>
+  );
 }
 
 function getStatusVariant(value: string): BadgeProps["variant"] {

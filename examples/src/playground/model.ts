@@ -1,4 +1,13 @@
-export type ExamplePage = "benchmarks" | "dense" | "examples" | "states" | "variations" | "wide" | "windowed";
+export type ExamplePage =
+  | "benchmarks"
+  | "dense"
+  | "examples"
+  | "localization"
+  | "server"
+  | "states"
+  | "variations"
+  | "wide"
+  | "windowed";
 
 export type TableDensity = "comfortable" | "compact";
 
@@ -54,6 +63,8 @@ export const exampleLinks = [
   { id: "dense", href: "./dense.html", label: "Dense data" },
   { id: "wide", href: "./wide.html", label: "Wide table" },
   { id: "states", href: "./states.html", label: "States" },
-  { id: "windowed", href: "./windowed.html", label: "Windowed queries" },
+  { id: "windowed", href: "./windowed.html", label: "Paged results" },
+  { id: "server", href: "./server.html", label: "Server data" },
+  { id: "localization", href: "./localization.html", label: "Languages and themes" },
   { id: "benchmarks", href: "./benchmarks.html", label: "Benchmarks" },
 ] satisfies Array<{ id: ExamplePage; href: string; label: string }>;

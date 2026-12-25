@@ -16,7 +16,7 @@ test("keeps server query ownership outside the table", async ({ page }) => {
   await expect(page.getByRole("gridcell").first()).toBeVisible();
   await page.getByRole("button", { name: "Finish refresh" }).click();
 
-  await page.getByRole("button", { name: "Next window" }).click();
+  await page.getByRole("button", { name: "Next 20 rows" }).click();
   await expect(page.getByTestId("server-window-status")).toContainText("Showing rows 21");
   await expect(grid.getByRole("row").nth(1)).toHaveAttribute("aria-rowindex", "22");
   await expect(grid.getByRole("rowheader", { name: "21" })).toBeVisible();
