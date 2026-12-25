@@ -263,6 +263,30 @@ export function VirtualTable<TRow>({
     stickyRightWidth,
     viewport,
   });
+  // A new filter or sort order replaces what every row position means, so start at its
+  // first row instead of somewhere in the middle. Manual hosts decide this themselves.
+  const queryKey = useMemo(
+    () =>
+      JSON.stringify([
+        activeState.filter?.query?.trim() ?? "",
+        activeState.filter?.columnFilters ?? [],
+        activeState.filter?.queryColumnIds ?? null,
+        activeState.sort,
+      ]),
+    [activeState.filter, activeState.sort],
+  );
+  const previousQueryKeyRef = useRef(queryKey);
+  useLayoutEffect(() => {
+    if (previousQueryKeyRef.current === queryKey) {
+      return;
+    }
+
+    previousQueryKeyRef.current = queryKey;
+    if (mode === "client" && scrollOffsetRef.current.top > 0) {
+      scrollTo({ left: scrollOffsetRef.current.left, top: 0 });
+    }
+  }, [mode, queryKey, scrollOffsetRef, scrollTo]);
+
   const visibleCenterEntries = columnEntries.center.slice(columnRange.startIndex, columnRange.endIndex);
   const gridTemplateColumns = createGridTemplateColumns(
     rowIndexWidth,

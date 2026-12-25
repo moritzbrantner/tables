@@ -89,6 +89,11 @@
   text-align: right;
 }
 
+/* Keeps a number and its unit on one line; the table scrolls sideways instead. */
+.mb-native-table__cell--end {
+  white-space: nowrap;
+}
+
 .mb-native-table--striped .mb-native-table__row:nth-child(even) .mb-native-table__cell {
   background: var(--mb-table-row-alt-bg);
 }

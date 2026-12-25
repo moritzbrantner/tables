@@ -34,6 +34,8 @@ type ColumnFilterDraft = {
 
 const columnMenuWidth = 240;
 const columnMenuOffset = 12;
+/** Keep in step with the narrow-screen rule for `.mb-table__column-menu` in styles.css. */
+const columnMenuSheetMaxWidth = 480;
 
 export function ColumnMenu<TRow>({
   activeFilter,
@@ -116,12 +118,26 @@ export function ColumnMenu<TRow>({
       aria-label={messages.columnActions(label)}
       className="mb-table__column-menu"
       id={id}
+      onKeyDown={(event) => {
+        if (
+          event.key === "Enter" &&
+          !event.nativeEvent.isComposing &&
+          event.target instanceof HTMLInputElement &&
+          canApplyFilter
+        ) {
+          event.preventDefault();
+          applyFilter();
+        }
+      }}
       ref={menuRef}
       role="dialog"
       style={{ left: x, top: y }}
     >
       {showFilter ? (
         <div className="mb-table__column-menu-section">
+          <div aria-hidden="true" className="mb-table__table-menu-title">
+            {messages.filterColumn(label)}
+          </div>
           {categorical ? (
             <>
               <div
@@ -250,6 +266,15 @@ export function clampColumnMenuPosition(x: number, y: number) {
     ),
     y: Math.max(columnMenuOffset, Math.min(y, window.innerHeight - columnMenuOffset)),
   };
+}
+
+export function clampColumnMenuTop(y: number, height: number) {
+  return Math.max(columnMenuOffset, Math.min(y, window.innerHeight - height - columnMenuOffset));
+}
+
+/** On a narrow screen the menu is a sheet fixed to the bottom edge, not anchored to a header. */
+export function isColumnMenuSheet() {
+  return typeof window !== "undefined" && window.innerWidth <= columnMenuSheetMaxWidth;
 }
 
 export function shouldIgnoreColumnMenuScrollClose(ignoreUntil: number) {

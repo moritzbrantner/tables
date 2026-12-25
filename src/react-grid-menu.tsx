@@ -10,8 +10,10 @@ import {
 
 import {
   clampColumnMenuPosition,
+  clampColumnMenuTop,
   getCurrentTime,
   hasColumnMenuActions,
+  isColumnMenuSheet,
   isContextMenuEnabled,
   shouldIgnoreColumnMenuScrollClose,
   type resolveColumnMenuOptions,
@@ -54,6 +56,13 @@ export function useGridMenu<TRow>(columnMenuOptions: ReturnType<typeof resolveCo
       return;
     }
 
+    // The height is only known once rendered: move a menu up that would run off the screen.
+    const y = clampColumnMenuTop(menuState.y, menuRef.current.getBoundingClientRect().height);
+    if (y !== menuState.y) {
+      setMenuState({ ...menuState, y });
+      return;
+    }
+
     const focusTarget = menuRef.current.querySelector<HTMLElement>(
       "button:not(:disabled), input:not(:disabled), select:not(:disabled)",
     );
@@ -78,12 +87,22 @@ export function useGridMenu<TRow>(columnMenuOptions: ReturnType<typeof resolveCo
         closeMenu();
       }
     };
-    const handleWindowScroll = () => {
-      if (!shouldIgnoreColumnMenuScrollClose(ignoreColumnMenuScrollCloseUntilRef.current)) {
+    const handleWindowScroll = (event: Event) => {
+      // Scrolling a long column list inside the menu is not leaving the menu.
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) {
+        return;
+      }
+      if (!isColumnMenuSheet() && !shouldIgnoreColumnMenuScrollClose(ignoreColumnMenuScrollCloseUntilRef.current)) {
         closeMenu();
       }
     };
-    const handleWindowResize = () => closeMenu();
+    const openedAtWidth = window.innerWidth;
+    const handleWindowResize = () => {
+      // An on-screen keyboard changes only the height, while someone types a filter value.
+      if (!isColumnMenuSheet() || window.innerWidth !== openedAtWidth) {
+        closeMenu();
+      }
+    };
 
     document.addEventListener("pointerdown", handlePointerDown, true);
     document.addEventListener("keydown", handleKeyDown);
@@ -101,7 +120,7 @@ export function useGridMenu<TRow>(columnMenuOptions: ReturnType<typeof resolveCo
   const dismissMenu = useCallback(() => setMenuState(null), []);
 
   const dismissMenuOnScroll = useCallback(() => {
-    if (!shouldIgnoreColumnMenuScrollClose(ignoreColumnMenuScrollCloseUntilRef.current)) {
+    if (!isColumnMenuSheet() && !shouldIgnoreColumnMenuScrollClose(ignoreColumnMenuScrollCloseUntilRef.current)) {
       setMenuState(null);
     }
   }, []);

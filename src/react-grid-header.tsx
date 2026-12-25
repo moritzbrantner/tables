@@ -71,6 +71,7 @@ export function GridHeader<TRow>({
     const hasMenuActions = hasColumnMenuActions(column, columnMenuOptions);
     const showMenuButton = isButtonMenuEnabled(columnMenuOptions) && hasMenuActions;
     const isMenuOpen = menuState?.kind === "column" && menuState.columnId === column.id;
+    const isFiltered = hasActiveColumnFilter(filter, column.id);
     const canResize = columnResizing && column.resizable !== false;
     const label = getColumnLabel(column);
     const menuId = getColumnMenuId(column.id);
@@ -81,7 +82,7 @@ export function GridHeader<TRow>({
         aria-colindex={originalIndex + (showRowIndex ? 2 : 1)}
         aria-sort={isColumnSortable(column) ? getAriaSort(sort, column.id) : undefined}
         className={cellClassName("mb-table__header-cell", column, {
-          filtered: hasActiveColumnFilter(filter, column.id),
+          filtered: isFiltered,
           menuOpen: isMenuOpen,
           resizing: resize.resizeState?.columnId === column.id,
           sticky,
@@ -93,7 +94,12 @@ export function GridHeader<TRow>({
         style={getStickyStyle(entry)}
         tabIndex={isContextMenuEnabled(columnMenuOptions) && hasMenuActions ? 0 : undefined}
       >
-        <span className="mb-table__header-label">{column.header}</span>
+        <span
+          className="mb-table__header-label"
+          title={typeof column.header === "string" ? column.header : undefined}
+        >
+          {column.header}
+        </span>
         {isColumnSortable(column) ? (
           <button
             aria-label={getSortButtonLabel(messages, label, sortRule)}
@@ -121,7 +127,19 @@ export function GridHeader<TRow>({
             onClick={(event) => menu.handleMenuButtonClick(event, column)}
             type="button"
           >
-            ...
+            <svg
+              aria-hidden="true"
+              fill={isFiltered ? "currentColor" : "none"}
+              focusable="false"
+              height="14"
+              stroke="currentColor"
+              strokeLinejoin="round"
+              strokeWidth="1.5"
+              viewBox="0 0 16 16"
+              width="14"
+            >
+              <path d="M2.5 3h11L9.5 8.2V13l-3-1.6V8.2z" />
+            </svg>
           </button>
         ) : null}
         {canResize ? (
@@ -167,7 +185,22 @@ export function GridHeader<TRow>({
             className="mb-table__index-menu-trigger"
             onClick={menu.handleTableMenuButtonClick}
             type="button"
-          />
+          >
+            <svg
+              aria-hidden="true"
+              fill="none"
+              focusable="false"
+              height="16"
+              stroke="currentColor"
+              strokeLinejoin="round"
+              strokeWidth="1.5"
+              viewBox="0 0 16 16"
+              width="16"
+            >
+              <rect height="11" rx="1.5" width="12" x="2" y="2.5" />
+              <path d="M6 2.5v11M10 2.5v11" />
+            </svg>
+          </button>
         </div>
       ) : null}
       {leftEntries.map((entry) => renderHeaderCell(entry, "left"))}
