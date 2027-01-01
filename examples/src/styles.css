@@ -413,6 +413,13 @@ body .mb-native-table {
   align-items: start;
 }
 
+.narrow-column {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 360px;
+}
+
 .composition-summary {
   border-left: 3px solid var(--demo-border);
   display: grid;
