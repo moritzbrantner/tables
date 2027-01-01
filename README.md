@@ -63,6 +63,12 @@ export function ResultsTable({ rows }: { rows: Measurement[] }) {
 
 The semantic table accepts host classes, per-column classes, row classes, CSS widths, density presets, an optional caption, and an optional empty state. Its default stylesheet uses `--mb-table-*` custom properties and inherits host typography, so applications can theme it without a design-system dependency. Those properties default to the host's `--border`, `--muted`, `--muted-foreground`, `--card` and `--card-foreground` colors when they exist, so the table also follows a dark theme. The virtual table in `styles.css` uses the same tokens, plus `--ring` for focus, hover and selection and `--popover` for menus.
 
+The semantic table fills the width of its container and adapts to that width, not to the screen:
+
+- In a container narrower than 40rem, header text wraps between words, so short columns fit a phone before anything scrolls. Wider containers keep headers on one line.
+- While columns are hidden past an edge, that edge is shaded. The shade uses CSS scroll-driven animations (Chrome 116, Safari 26, Firefox 159); older browsers scroll the same way without it.
+- In a parent that takes its width from its content (an inline block, a popover without a width), give the table or the parent a width.
+
 ## Virtual table
 
 The query-backed virtual/data-grid APIs are part of `@moritzbrantner/tables`; no separate query-engine package is required.

@@ -55,6 +55,51 @@ const auditColumns: TableColumnDef<AuditRow>[] = [
   { accessor: "status", header: "Status", id: "status" },
 ];
 
+type LayoutCountRow = {
+  boxes: number;
+  cached: number;
+  dropped: number;
+  full: number;
+  incremental: number;
+  measured: number;
+  skipped: number;
+  visited: number;
+};
+
+const layoutCountRows: LayoutCountRow[] = [
+  { boxes: 100, cached: 41, dropped: 0, full: 100, incremental: 7, measured: 12, skipped: 93, visited: 7 },
+  { boxes: 1_000, cached: 322, dropped: 0, full: 1_000, incremental: 11, measured: 19, skipped: 989, visited: 11 },
+  { boxes: 10_000, cached: 2_840, dropped: 1, full: 10_000, incremental: 14, measured: 23, skipped: 9_986, visited: 14 },
+  { boxes: 100_000, cached: 27_316, dropped: 6, full: 100_000, incremental: 18, measured: 31, skipped: 99_982, visited: 18 },
+];
+
+const countFormat = new Intl.NumberFormat("en-US");
+
+function countColumn(id: keyof LayoutCountRow, header: string): TableColumnDef<LayoutCountRow> {
+  return {
+    accessor: id,
+    align: id === "boxes" ? undefined : "end",
+    cell: ({ value }) => countFormat.format(Number(value)),
+    header,
+    id,
+  };
+}
+
+const layoutCountColumns = [
+  countColumn("boxes", "Boxes"),
+  countColumn("full", "Full layout"),
+  countColumn("cached", "Cached layout"),
+  countColumn("incremental", "Incremental layout"),
+];
+
+const allLayoutCountColumns = [
+  ...layoutCountColumns,
+  countColumn("visited", "Nodes visited"),
+  countColumn("skipped", "Nodes skipped"),
+  countColumn("measured", "Text measured"),
+  countColumn("dropped", "Frames dropped"),
+];
+
 const phonePipelineColumns = pinColumn(pipelineColumns, "account", 184);
 const pinnedCustomerColumns = pinColumn(customerColumns, "account");
 const phoneCustomerColumns = pinColumn(customerColumns, "account", 184);
@@ -184,6 +229,28 @@ function VariationsPage() {
             rowKey="id"
             rows={auditRows}
           />
+        </TablePanel>
+
+        <TablePanel
+          title="Plain table where space is tight"
+          description="The same Table in a column 360 pixels wide, as on a phone. Headers wrap between words before the table scrolls sideways. While columns are hidden, the edge they are behind is shaded."
+        >
+          <div className="narrow-column">
+            <Table
+              ariaLabel="Layout counts"
+              columns={layoutCountColumns}
+              density="compact"
+              rowKey="boxes"
+              rows={layoutCountRows}
+            />
+            <Table
+              ariaLabel="All layout counts"
+              columns={allLayoutCountColumns}
+              density="compact"
+              rowKey="boxes"
+              rows={layoutCountRows}
+            />
+          </div>
         </TablePanel>
       </div>
     </SiteShell>
